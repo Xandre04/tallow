@@ -22,6 +22,12 @@ export function installDebug(game) {
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
+    // atmosphere (sanity / lamp decay / music / ambience)
+    setSanity(v) { game.sanityMeter.set(v); return game.sanity; },
+    ghost() { game.sanityMeter.spawnGhost(); },
+    lampDecay(n = 1) { const k = game.lampDecay.force(n); return { started: k, ...game.lampDecay.info() }; },
+    musicTension(v = null) { game.music.override = v; return game.music.info(); },
+    atmos() { return { sanity: +game.sanity.toFixed(3), mad: +game.sanityMeter.fx.mad.toFixed(3), lit: game.sanityMeter.lit, lamps: game.lampDecay.info(), music: game.music.info(), spots: game.ambience.spots.length, vents: game.ambience.vents.length, dust: game.ambience.dust.visible }; },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

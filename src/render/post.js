@@ -25,6 +25,8 @@ const FilmShader = {
     uDark: { value: 0 },        // dark flash (glimpse / blackout)
     uFlash: { value: 0 },       // additive coloured flash
     uFlashColor: { value: new THREE.Color(1, 1, 1) },
+    uMad: { value: 0 },         // low sanity 0..1 (player/sanity.js): wobble, desaturation, aberration
+    uGhost: { value: new THREE.Vector3() }, // false shape at the edge of view: xy uv, z alpha
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -35,6 +37,8 @@ const FilmShader = {
     uniform float uTime, uGain, uFear, uPulse, uHide, uShock, uDistort, uNoise, uDark, uFlash;
     uniform vec2 uResolution;
     uniform vec3 uFlashColor;
+    uniform float uMad;
+    uniform vec3 uGhost;
     varying vec2 vUv;
 
     float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -50,9 +54,11 @@ const FilmShader = {
       vec2 uv = 0.5 + c * (1.0 - k * 0.5 + k * r2);
       // death wobble
       uv += uDistort * 0.012 * vec2(sin(uv.y * 40.0 + uTime * 23.0), cos(uv.x * 33.0 - uTime * 19.0));
+      // low sanity: slow warping wobble, stronger toward the edges
+      uv += uMad * (0.003 + r2 * 0.012) * vec2(sin(uv.y * 7.0 + uTime * 1.3), sin(uv.x * 5.0 - uTime * 0.9 + 1.7));
 
       // radial chromatic aberration
-      float ab = (0.0018 + uFear * 0.006 + uPulse * 0.003 + uShock * 0.03 + uDistort * 0.02) * (0.25 + r2 * 2.0);
+      float ab = (0.0018 + uFear * 0.006 + uPulse * 0.003 + uShock * 0.03 + uDistort * 0.02 + uMad * 0.01) * (0.25 + r2 * 2.0);
       vec2 dir = c;
       vec3 col;
       col.r = texture2D(tDiffuse, uv + dir * ab).r;
@@ -61,13 +67,22 @@ const FilmShader = {
 
       // grade: slight desaturation + cold green-grey
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(l), col, 0.72 - uFear * 0.15);
+      col = mix(vec3(l), col, 0.72 - uFear * 0.15 - uMad * 0.45);
+      // false shape: a tall faint figure at the edge of view (darkens, with a pale waxy rim)
+      if (uGhost.z > 0.001) {
+        vec2 gq = vec2((vUv.x - uGhost.x) * aspect, vUv.y - uGhost.y);
+        float body = 1.0 - smoothstep(0.0, 0.03, length(vec2(gq.x / (0.05 + max(-gq.y, 0.0) * 0.12), (gq.y + 0.12) / 0.2)) - 0.9);
+        float head = 1.0 - smoothstep(0.0, 0.012, length(gq - vec2(0.004, 0.1)) - 0.028);
+        float sh = max(body, head) * (0.75 + 0.25 * sin(uTime * 31.0 + gq.y * 60.0));
+        col *= 1.0 - uGhost.z * sh * 0.8;
+        col += vec3(0.010, 0.009, 0.006) * uGhost.z * sh * (1.0 - sh);
+      }
       col *= vec3(0.93, 1.02, 0.98);
       col += vec3(-0.0004, 0.0003, 0.0004) * (1.0 - smoothstep(0.0, 0.05, l)); // tint the blacks slightly
 
       // vignette (tighter + darker when hidden, stronger with fear, pulsing)
       float vr = length(ca) / 0.82;
-      float vStart = 0.42 - uFear * 0.12 - uPulse * 0.06 - uHide * 0.22;
+      float vStart = 0.42 - uMad * 0.08 - uFear * 0.12 - uPulse * 0.06 - uHide * 0.22;
       float vEnd = 1.15 - uFear * 0.2 - uHide * 0.45;
       float vig = 1.0 - smoothstep(vStart, vEnd, vr);
       vig = mix(1.0, vig, 0.82 + uHide * 0.18);
@@ -79,7 +94,7 @@ const FilmShader = {
       // animated film grain (mostly multiplicative, tiny additive so blacks shimmer)
       vec2 px = floor(vUv * uResolution / 1.5);
       float n = hash(px + fract(uTime * 7.31) * 113.0) - 0.5;
-      float g = 0.10 + uFear * 0.05 + uNoise * 0.6;
+      float g = 0.10 + uFear * 0.05 + uMad * 0.06 + uNoise * 0.6;
       col *= 1.0 + n * g;
       col += n * (0.0012 + uNoise * 0.04);
 
@@ -192,6 +207,9 @@ export class PostFX {
     u.uDark.value = this.dark;
     u.uFlash.value = this.flash;
     u.uGain.value = GAIN;
+    const sfx = this.game.sanityMeter?.fx; // low sanity (player/sanity.js)
+    u.uMad.value = sfx && this.game.state === 'playing' ? sfx.mad : 0;
+    if (sfx) u.uGhost.value.set(sfx.ghost.x, sfx.ghost.y, this.game.state === 'playing' ? sfx.ghost.a : 0);
     this.composer.render(dt);
   }
 }

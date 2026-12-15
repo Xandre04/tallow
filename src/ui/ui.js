@@ -124,6 +124,7 @@ export class UI {
     <div class="settings">
       <label class="row"><span>Mouse sensitivity</span><input id="set-sensitivity" type="range" min="0.2" max="3" step="0.05"><output id="out-sensitivity"></output></label>
       <label class="row"><span>Volume</span><input id="set-volume" type="range" min="0" max="1" step="0.01"><output id="out-volume"></output></label>
+      <label class="row"><span>Music volume</span><input id="set-musicVolume" type="range" min="0" max="1" step="0.01"><output id="out-musicVolume"></output></label>
       <label class="row"><span>Graphics quality</span><select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><output></output></label>
       <label class="row check"><span>Invert Y</span><input id="set-invertY" type="checkbox"><output></output></label>
       <label class="row check"><span>Show FPS</span><input id="set-showFps" type="checkbox"><output></output></label>
@@ -255,6 +256,7 @@ export class UI {
     };
     range('sensitivity', (v) => v.toFixed(2));
     range('volume', (v) => Math.round(v * 100) + '%');
+    range('musicVolume', (v) => Math.round(v * 100) + '%');
     $('set-quality').addEventListener('change', (e) => { this.sfx(); s.set('quality', e.target.value); });
     for (const key of ['invertY', 'showFps']) $('set-' + key).addEventListener('change', (e) => { this.sfx(); s.set(key, e.target.checked); });
     this.refreshSettings();
@@ -265,6 +267,7 @@ export class UI {
     if (!$) return;
     $('set-sensitivity').value = s.sensitivity; $('out-sensitivity').textContent = (+s.sensitivity).toFixed(2);
     $('set-volume').value = s.volume; $('out-volume').textContent = Math.round(s.volume * 100) + '%';
+    $('set-musicVolume').value = s.musicVolume; $('out-musicVolume').textContent = Math.round(s.musicVolume * 100) + '%';
     $('set-quality').value = s.quality;
     $('set-invertY').checked = !!s.invertY;
     $('set-showFps').checked = !!s.showFps;

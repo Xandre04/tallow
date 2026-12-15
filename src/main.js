@@ -11,6 +11,10 @@ import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
+import { Sanity } from './player/sanity.js';
+import { Ambience } from './world/ambience.js';
+import { LampDecay } from './world/lampDecay.js';
+import { Music } from './audio/music.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -96,6 +100,9 @@ async function boot() {
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  // atmosphere: sanity, drips/steam/dust, lamps dying over the run, dynamic music
+  game.sanityMeter = new Sanity(game); game.ambience = new Ambience(game); game.lampDecay = new LampDecay(game); game.music = new Music(game);
+  game.sanityMeter.init(); game.ambience.init(); game.lampDecay.init();
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -143,6 +150,7 @@ async function boot() {
         game.player.update(dt);
         game.enemy.update(dt);
         game.world.update(dt);
+        game.sanityMeter.update(dt); game.ambience.update(dt); game.lampDecay.update(dt);
       } else if (game.state === 'dead') {
         game.player.updateDead?.(dt);
         game.enemy.updateDead?.(dt);
@@ -153,6 +161,7 @@ async function boot() {
       const target = game.state === 'playing' ? THREE.MathUtils.clamp(1 - (d - 2) / 14, 0, 1) * (game.enemy.state === 'chase' ? 1 : 0.6) : (game.state === 'dead' ? 1 : 0);
       game.fear = THREE.MathUtils.lerp(game.fear || 0, target, 1 - Math.exp(-dt * 2));
       game.audio.update(dt);
+      game.music.update(dt); game.sanityMeter.updateAudio();
       game.ui.update(dt);
       game.post.render(dt);
     } catch (e) {
