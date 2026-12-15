@@ -54,6 +54,12 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 | E | Interact: take fuses, batteries, read notes, hide in / leave a locker, use the lift |
 | Esc | Pause |
 
+All keys can be rebound in Settings > Controls (click a key, press the new one; Reset to defaults restores them).
+**Gamepad** (standard mapping): left stick move, right stick look, LT/L3 sprint, B/R3 crouch, Y/RB flashlight,
+A/X interact, Start pause; D-pad / left stick + A / B drive the menus. No mouse capture needed.
+**Touch** (phones/tablets, or force with `?touch=1`): left thumb joystick, drag on the right half to look,
+on-screen Run / Crouch / Light / Use buttons and a pause button.
+
 ## How to play
 
 - Find the **5 fuses** hidden around the floor, then take the **freight lift** (bottom-right of the map) to escape.

@@ -79,20 +79,17 @@ export class Player {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -1.45, 1.45);
 
     // --- toggles ---
-    if (input.wasPressed('KeyF')) this.toggleFlashlight();
-    if (!this.isHidden && (input.wasPressed('KeyC') || input.wasPressed('ControlLeft') || input.wasPressed('ControlRight'))) this.isCrouching = !this.isCrouching;
+    if (input.actionPressed('flashlight')) this.toggleFlashlight();
+    if (!this.isHidden && input.actionPressed('crouch')) this.isCrouching = !this.isCrouching;
     this.hideCooldown = Math.max(0, this.hideCooldown - dt);
 
     // --- movement ---
     let fwd = 0, side = 0;
     if (!this.isHidden) {
-      if (input.isDown('KeyW') || input.isDown('ArrowUp')) fwd += 1;
-      if (input.isDown('KeyS') || input.isDown('ArrowDown')) fwd -= 1;
-      if (input.isDown('KeyD') || input.isDown('ArrowRight')) side += 1;
-      if (input.isDown('KeyA') || input.isDown('ArrowLeft')) side -= 1;
+      const mv = input.moveVector(); fwd = mv.y; side = mv.x; // keyboard, gamepad stick and touch joystick
     }
     const moving = fwd !== 0 || side !== 0;
-    const wantSprint = (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && moving && fwd >= 0;
+    const wantSprint = input.actionDown('sprint') && moving && fwd >= 0;
     if (wantSprint && this.isCrouching && this.stamina > 0.2) this.isCrouching = false; // sprint stands you up
     this.isSprinting = wantSprint && !this.exhausted && !this.isCrouching && this.stamina > 0;
     if (this.isSprinting) { this.stamina -= STAMINA_DRAIN * dt; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; } }
@@ -103,7 +100,8 @@ export class Player {
     // camera looks down -z at yaw 0
     const wishX = (-sin * fwd + cos * side), wishZ = (-cos * fwd - sin * side);
     const len = Math.hypot(wishX, wishZ) || 1;
-    const tx = moving ? wishX / len * maxSpeed : 0, tz = moving ? wishZ / len * maxSpeed : 0;
+    const mag = Math.min(1, Math.hypot(fwd, side)); // analog sticks walk slower when pushed part-way
+    const tx = moving ? wishX / len * maxSpeed * mag : 0, tz = moving ? wishZ / len * maxSpeed * mag : 0;
     const accel = moving ? 10 : 12;
     const k = 1 - Math.exp(-accel * dt);
     this.velocity.x += (tx - this.velocity.x) * k;
@@ -147,8 +145,8 @@ export class Player {
     // --- interaction ---
     const it = g.world.getInteractable(this.eye, this.forward);
     g.ui.setPrompt(it ? it.prompt : null);
-    if (it && (input.wasPressed('KeyE') || input.wasPressed('Mouse0') && false)) it.interact();
-    else if (this.isHidden && input.wasPressed('KeyE')) this.exitLocker();
+    if (it && input.actionPressed('interact')) it.interact();
+    else if (this.isHidden && input.actionPressed('interact')) this.exitLocker();
 
     input.endFrame();
   }

@@ -11,6 +11,7 @@ import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
+import { ControlsUI } from './ui/controls.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -96,6 +97,7 @@ async function boot() {
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  game.controls = new ControlsUI(game); // rebinding panel, gamepad menus, touch controls
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -138,6 +140,7 @@ async function boot() {
     fpsAcc += dt; fpsFrames++;
     if (fpsAcc >= 0.5) { game.fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
     try {
+      game.input.beginFrame(dt); game.controls.update(dt);
       if (game.state === 'playing') {
         game.time.elapsed += dt;
         game.player.update(dt);

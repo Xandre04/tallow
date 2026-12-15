@@ -1,4 +1,5 @@
 // Debug hooks, enabled with ?debug=1. Used by the automated play-through tests.
+import * as actions from './actions.js';
 export function installDebug(game) {
   if (!game.debugMode) return;
   const { grid } = game;
@@ -22,6 +23,8 @@ export function installDebug(game) {
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
+    // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
+    controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },
