@@ -6,6 +6,11 @@
 </p>
 
 <p align="center">
+  <a href="https://xandre04.github.io/tallow/"><b>▶&nbsp;&nbsp;PLAY IN YOUR BROWSER</b></a><br>
+  <sub>Chrome, Edge or Firefox on a desktop or laptop · keyboard and mouse · headphones recommended</sub>
+</p>
+
+<p align="center">
   <img src="docs/corridor.jpg" width="32%" alt="Something at the end of the corridor">
   <img src="docs/locker.jpg" width="32%" alt="Hiding in a locker">
   <img src="docs/death.jpg" width="32%" alt="The Tallow Man">
@@ -20,7 +25,11 @@ or modelled for this project (the monster and the lockers were built in Blender 
 > behind you, and the freight lift needs five fuses. Something made of wax still walks the floor. It cannot see you.
 > It hears you. And it is drawn to light.
 
-## Run it
+## Play
+
+**Online:** https://xandre04.github.io/tallow/ (nothing to install).
+
+**Locally:**
 
 Needs Node.js 18 or newer (no `npm install` required to play: three.js is already in `vendor/`).
 
