@@ -18,6 +18,10 @@ import { Story } from './world/story.js';
 import { Whispers } from './audio/whispers.js';
 import { Intro } from './ui/intro.js';
 import { installDifficulty } from './core/difficulty.js';
+import { Sanity } from './player/sanity.js';
+import { Ambience } from './world/ambience.js';
+import { LampDecay } from './world/lampDecay.js';
+import { Music } from './audio/music.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -112,6 +116,9 @@ async function boot() {
   game.intro = new Intro(game); game.intro.init();
   await game.items.init();
   installDifficulty(game);
+  // atmosphere: sanity, drips/steam/dust, lamps dying over the run, dynamic music
+  game.sanityMeter = new Sanity(game); game.ambience = new Ambience(game); game.lampDecay = new LampDecay(game); game.music = new Music(game);
+  game.sanityMeter.init(); game.ambience.init(); game.lampDecay.init();
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -163,6 +170,7 @@ async function boot() {
         game.world.update(dt);
         game.level.update(dt);
         game.story.update(dt);
+        game.sanityMeter.update(dt); game.ambience.update(dt); game.lampDecay.update(dt);
       } else if (game.state === 'dead') {
         game.player.updateDead?.(dt);
         game.enemy.updateDead?.(dt);
@@ -175,6 +183,7 @@ async function boot() {
       game.intro.update(dt);
       game.whispers.update(dt);
       game.audio.update(dt);
+      game.music.update(dt); game.sanityMeter.updateAudio();
       game.ui.update(dt);
       game.post.render(dt);
     } catch (e) {
