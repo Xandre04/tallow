@@ -145,6 +145,9 @@ export class UI {
           <dt>C / Ctrl</dt><dd>Crouch</dd>
           <dt>F</dt><dd>Flashlight</dd>
           <dt>E</dt><dd>Interact / hide</dd>
+          <dt>G / Right mouse</dt><dd>Throw a bottle</dd>
+          <dt>V</dt><dd>Light a candle</dd>
+          <dt>Q / hold R</dt><dd>Lantern / wind it</dd>
           <dt>Esc</dt><dd>Pause</dd>
         </dl>
       </div>

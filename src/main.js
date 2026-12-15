@@ -10,6 +10,7 @@ import { Enemy } from './enemy/enemy.js';
 import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
+import { Items } from './player/items.js';
 import { installDebug } from './core/debug.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
@@ -90,12 +91,14 @@ async function boot() {
   game.audio = new AudioSystem(game);
   game.post = new PostFX(game);
   game.ui = new UI(game);
+  game.items = new Items(game);
 
   await game.world.init();
   await game.player.init();
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  await game.items.init();
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -140,6 +143,7 @@ async function boot() {
     try {
       if (game.state === 'playing') {
         game.time.elapsed += dt;
+        game.items.update(dt); // before the player: it reads this frame's key presses, the player clears them
         game.player.update(dt);
         game.enemy.update(dt);
         game.world.update(dt);

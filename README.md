@@ -51,7 +51,11 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 | Shift | Sprint (uses stamina) |
 | C or Ctrl | Crouch (toggle) |
 | F | Flashlight on/off (the battery drains) |
-| E | Interact: take fuses, batteries, read notes, hide in / leave a locker, use the lift |
+| E | Interact: take fuses, batteries, bottles, candles, read notes, hide in / leave a locker, use the lift |
+| G or right mouse | Throw a bottle (carry up to 3): it shatters where it lands and the noise draws the Tallow Man there |
+| V | Light a candle on the floor in front of you (carry up to 4): a weak light for ~90 s |
+| Q | Raise / lower the wind-up lantern (raising it puts the flashlight away; F does the reverse) |
+| R (hold) | Wind the lantern: ~4.5 s to a full wind, ~40 s of light, no batteries. The ratchet is loud |
 | Esc | Pause |
 
 ## How to play
@@ -61,6 +65,11 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
   **drawn to light**: shining the flashlight at it, or having it on nearby, gets its attention fast.
 - Break line of sight, kill your light, and **hide in a locker** to lose it. If it sees you climb in, it will open the door.
 - Batteries refill the flashlight. Five notes tell the story of the place.
+- **Bottles** lie around the floor: throw one and the crash draws the Tallow Man to where it breaks.
+- **Candles** give a small warm light for about 90 s. They don't give you away, but if it passes close it comes to the
+  flame and pinches it out.
+- Somewhere near the start is a **wind-up lantern**: no batteries, a dim wide light for about 40 s per full wind, but
+  winding it is loud.
 - Floors matter: metal plate and puddles are loud, the concrete corridors are quiet.
 - A run takes about 10–20 minutes.
 
@@ -83,6 +92,7 @@ src/core/
   input.js            keyboard, mouse, pointer lock
   debug.js            test hooks, only with ?debug=1
 src/player/player.js  movement, stamina, crouch, flashlight + battery, footstep noise, interaction, lockers, death camera
+src/player/items.js   bottles (throw physics, shatter noise), placed candles + their light pool, wind-up lantern; ITEM_KEYS
 src/world/            level geometry (merged per region), canvas textures, props, lockers, lift, pickups,
                       notes, lamp light pool + flicker, scripted scares
 src/enemy/            brain.js (senses, awareness, patrol/investigate/chase/search state machine; no three.js),
