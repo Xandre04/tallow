@@ -169,6 +169,23 @@ export class Brain {
     return out;
   }
 
+  /** Item lights (items.js fills game.lightStimuli): a carried lantern betrays the player like a weak, beamless
+   *  flashlight; a candle on the floor only draws it from close by, to the candle itself, never into a chase. */
+  senseLights(dt, s) {
+    const list = this.game.lightStimuli, p = this.game.player;
+    if (!list || this.grace > 0 || this.killed) return;
+    for (let i = 0; i < list.length; i++) {
+      const L = list[i]; if (!L.on) continue;
+      if (L.carried) {
+        if (p && !p.isHidden && this.los && this.dist < L.range) { s.detected = true; s.gain += L.level * dt * (this.cooldown > 0 ? 0.4 : 1); }
+      } else if (this.state !== 'chase') {
+        if (Math.hypot(L.x - this.pos.x, L.z - this.pos.z) > L.range || !this.grid.hasLineOfSight(this.pos.x, this.pos.z, L.x, L.z)) continue;
+        this.awareness = Math.min(Math.max(this.awareness, 0.5), this.awareness + L.level * dt);
+        if (!(this.stimPlayer && this.t - this.stimT < 1)) { this.stim.x = L.x; this.stim.z = L.z; this.stimT = this.t; this.stimPlayer = false; }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- main update
   update(dt) {
     const g = this.game, p = g.player;
@@ -184,6 +201,7 @@ export class Brain {
     if (this.killed) { this.speed = 0; return; }
 
     const s = this.sense(dt);
+    this.senseLights(dt, s);
     this.detected = s.detected;
     if (s.detected) this.noteDetect(p.position.x, p.position.z);
     this.awareness = clamp(this.awareness + s.gain, 0, 1);

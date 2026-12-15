@@ -10,6 +10,7 @@ import { Enemy } from './enemy/enemy.js';
 import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
+import { Items } from './player/items.js';
 import { installDebug } from './core/debug.js';
 import { Level } from './world/level.js';
 import { ControlsUI } from './ui/controls.js';
@@ -96,6 +97,7 @@ async function boot() {
   game.audio = new AudioSystem(game);
   game.post = new PostFX(game);
   game.ui = new UI(game);
+  game.items = new Items(game);
 
   await game.world.init();
   await game.level.init();
@@ -107,6 +109,7 @@ async function boot() {
   game.story = new Story(game); await game.story.init();
   game.whispers = new Whispers(game);
   game.intro = new Intro(game); game.intro.init();
+  await game.items.init();
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -152,6 +155,7 @@ async function boot() {
       game.input.beginFrame(dt); game.controls.update(dt);
       if (game.state === 'playing') {
         game.time.elapsed += dt;
+        game.items.update(dt); // before the player: it reads this frame's key presses, the player clears them
         game.player.update(dt);
         game.enemy.update(dt);
         game.world.update(dt);

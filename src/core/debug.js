@@ -40,5 +40,6 @@ export function installDebug(game) {
       };
     },
   };
+  if (game.items) game.debug.items = game.items.debugApi();
   window.__game = game;
 }
