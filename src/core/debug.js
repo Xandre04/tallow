@@ -45,6 +45,11 @@ export function installDebug(game) {
     lampDecay(n = 1) { const k = game.lampDecay.force(n); return { started: k, ...game.lampDecay.info() }; },
     musicTension(v = null) { game.music.override = v; return game.music.info(); },
     atmos() { return { sanity: +game.sanity.toFixed(3), mad: +game.sanityMeter.fx.mad.toFixed(3), lit: game.sanityMeter.lit, lamps: game.lampDecay.info(), music: game.music.info(), spots: game.ambience.spots.length, vents: game.ambience.vents.length, dust: game.ambience.dust.visible }; },
+    // meta UI (timer / achievements / notes collection / captions)
+    unlock(id) { return game.achievements?.unlock(id); },
+    resetMeta() { game.achievements?.reset(); for (const k of ['tallow.best.v1', 'tallow.notesFound.v1']) localStorage.removeItem(k); },
+    caption(text, opts) { game.events.emit('caption', { text, ...opts }); },
+    findNote(key) { game.collection?.markFound(key); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

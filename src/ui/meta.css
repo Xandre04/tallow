@@ -1,0 +1,80 @@
+/* TALLOW — styles for the meta UI (timer, achievements, notes collection, captions). Loaded by meta-common.js. */
+.tallow-ui .settings .settings-section { margin: .6em 0 0; font: 400 13px var(--serif); letter-spacing: .25em; text-transform: uppercase; color: var(--wax); border-bottom: 1px solid rgba(226,201,138,.18); padding-bottom: .3em; }
+#screen-settings .panel { max-height: 94vh; overflow-y: auto; }
+
+/* run timer */
+.tallow-ui .meta-timer {
+  position: absolute; right: clamp(14px, 2.4vw, 32px); top: clamp(26px, 4.4vh, 44px);
+  font: 15px var(--mono); letter-spacing: .06em; color: #cfc6ad; text-shadow: 0 1px 3px #000;
+  display: none;
+}
+.tallow-ui .meta-timer.on { display: block; }
+
+/* win screen record */
+.tallow-ui .meta-record {
+  margin: 1.2vh auto 0; font: italic clamp(16px, 2.6vh, 22px) var(--serif); letter-spacing: .2em; text-transform: uppercase;
+  color: #f3d58e; text-shadow: 0 0 18px rgba(255, 190, 80, .7);
+  opacity: 0; transform: scale(.85);
+}
+.tallow-ui .win.on .meta-record.on { animation: meta-record 1.2s .9s ease-out forwards, tallow-breathe 2.4s 2.1s ease-in-out infinite; }
+@keyframes meta-record {
+  0% { opacity: 0; transform: scale(1.6); letter-spacing: .6em; filter: blur(4px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: scale(1); letter-spacing: .2em; }
+}
+
+/* extra panel screens */
+.tallow-ui .meta-body { max-height: 66vh; overflow-y: auto; text-align: left; pointer-events: auto; }
+
+/* achievements */
+.tallow-ui .meta-ach-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+.tallow-ui .meta-ach-list li { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-left: 2px solid #3b382f; }
+.tallow-ui .meta-ach-list b { font: 400 15px var(--serif); letter-spacing: .1em; color: var(--faint); }
+.tallow-ui .meta-ach-list span { font-size: 13px; color: var(--faint); }
+.tallow-ui .meta-ach-list li.got { border-left-color: #c9a85a; background: linear-gradient(90deg, rgba(226,201,138,.07), transparent); }
+.tallow-ui .meta-ach-list li.got b { color: #f0dfb0; text-shadow: 0 0 10px rgba(255,190,90,.35); }
+.tallow-ui .meta-ach-list li.got span { color: var(--dim); }
+
+/* notes collection */
+.tallow-ui .meta-collection { display: grid; grid-template-columns: minmax(180px, 1fr) 1.6fr; gap: clamp(14px, 3vw, 32px); }
+.tallow-ui .meta-notes-list { margin: 0; padding-left: 1.6em; color: var(--faint); font: 12px var(--mono); }
+.tallow-ui .meta-notes-list li { margin: 2px 0; }
+.tallow-ui .meta-note-btn {
+  pointer-events: auto; background: none; border: 0; padding: 4px 2px; text-align: left; cursor: pointer;
+  font: clamp(14px, 1.9vh, 16px) var(--serif); color: #b8b09c;
+}
+.tallow-ui .meta-note-btn:hover, .tallow-ui li.sel .meta-note-btn { color: #f1e7c8; text-shadow: 0 0 10px rgba(255,190,90,.4); }
+.tallow-ui .unfound .meta-note-btn { color: #4a463d; cursor: default; letter-spacing: .3em; }
+.tallow-ui .meta-note-read { font-size: clamp(14px, 1.9vh, 16px); line-height: 1.55; color: #b8b09c; }
+.tallow-ui .meta-note-read.paper { color: #2b2116; padding: 16px 20px; background: linear-gradient(175deg, #d6c49b, #c2ab7c 60%, #a98f5f); box-shadow: inset 0 0 30px rgba(70,40,10,.5); }
+.tallow-ui .meta-note-read h3 { color: #2b2116; font: italic 18px var(--serif); letter-spacing: 0; text-transform: none; }
+.tallow-ui .meta-note-read p { margin: 0 0 .8em; }
+.tallow-ui .meta-empty { font-style: italic; color: var(--faint); }
+
+/* toast */
+.tallow-ui .meta-toast {
+  position: absolute; right: clamp(14px, 2.4vw, 32px); top: clamp(60px, 9vh, 90px); z-index: 5;
+  display: flex; flex-direction: column; gap: 3px; min-width: 220px; max-width: 320px; padding: 10px 14px;
+  background: rgba(10, 9, 6, .86); border: 1px solid rgba(226, 201, 138, .35); box-shadow: 0 6px 30px rgba(0,0,0,.8);
+  opacity: 0; transform: translateX(30px); transition: opacity .4s, transform .4s; pointer-events: none;
+}
+.tallow-ui .meta-toast.on { opacity: 1; transform: none; }
+.tallow-ui .meta-toast-lbl { font: 10px var(--mono); letter-spacing: .25em; text-transform: uppercase; color: var(--wax); }
+.tallow-ui .meta-toast b { font: 400 16px var(--serif); color: #f1e7c8; }
+.tallow-ui .meta-toast-desc { font-size: 12px; color: var(--dim); }
+
+/* captions */
+.tallow-ui .meta-captions {
+  position: absolute; left: 50%; bottom: clamp(84px, 19vh, 170px); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; max-width: 80vw;
+}
+.tallow-ui .meta-caption {
+  font: clamp(14px, 2.1vh, 19px) var(--mono); color: #eae2cc; background: rgba(0,0,0,.62); padding: 2px 10px;
+  opacity: 0; transition: opacity .3s;
+}
+.tallow-ui .meta-caption.on { opacity: 1; }
+.tallow-ui .meta-caption.loud { color: #ffd9a0; }
+
+@media (max-width: 640px) {
+  .tallow-ui .meta-ach-list, .tallow-ui .meta-collection { grid-template-columns: 1fr; }
+}
