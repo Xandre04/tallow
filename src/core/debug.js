@@ -21,6 +21,9 @@ export function installDebug(game) {
     scare(kind) { game.world.scares?.debugFire(kind); },
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
+    hide(kind = 'locker', i = 0) { return game.world.hideSpots?.debugEnter(kind, i); }, // 'locker' | 'table' | 'vent'
+    hideInfo() { return game.world.hideSpots?.debugInfo(); },
+    holdBreath(on = true) { if (on) game.input.keys.add('Space'); else game.input.keys.delete('Space'); },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     info() {
       return {

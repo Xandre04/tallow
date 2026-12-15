@@ -1,6 +1,6 @@
 // Persistent player settings (localStorage). Changing a value emits 'settingsChanged' {key, value, settings}.
 const KEY = 'tallow.settings.v1';
-export const DEFAULT_SETTINGS = { sensitivity: 1.0, volume: 0.8, quality: 'medium', invertY: false, showFps: false };
+export const DEFAULT_SETTINGS = { sensitivity: 1.0, volume: 0.8, quality: 'medium', invertY: false, showFps: false, cameraShake: 1.0 };
 export class Settings {
   constructor(events) {
     this.events = events;

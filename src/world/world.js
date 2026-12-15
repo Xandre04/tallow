@@ -10,6 +10,7 @@ import { NOTES } from './notes.js';
 import { FLOOR_ZONES } from '../core/map.js';
 import { ScareDirector } from './scares.js';
 import { loadGeometries } from './assets.js';
+import { HideSpots } from './hideSpots.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W (z-1 is "north")
 const CHUNK_X = 15, CHUNK_Z = 17;               // chunk size in cells (3 x 2 chunks for the 45 x 33 map)
@@ -124,6 +125,7 @@ export class World {
     this.buildPickups(rng);
     this.buildDressing(rng, open);
     this.buildSigns();
+    this.hideSpots = new HideSpots(game, this); this.hideSpots.build(); // tables + vents (before batches merge)
     this.finishBatches();
 
     // ---- lighting ----
