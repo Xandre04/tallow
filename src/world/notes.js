@@ -31,4 +31,18 @@ export const NOTES = [
       + 'If you are reading this: walk soft. Keep your light down. It cannot see, but it knows light. '
       + 'If it hears you, get in a locker and hold your breath.',
   },
+  // Puzzle notes (level builder). Not placed on 'N' cells: src/world/level.js finds them by `key` and fills in
+  // the per-run values ({CODE}, {ORDER}).
+  {
+    key: 'cageCode',
+    title: 'Maintenance chit',
+    body: 'The wire cage in the south store has a new lock. Combination is {CODE}. One of the lift fuses is to stay '
+      + 'locked in there, Mr Pell\'s orders. Do not write this down.\n\nYou just did. — R.H.',
+  },
+  {
+    key: 'valveOrder',
+    title: 'Scrawl on the tunnel wall',
+    body: 'Chalk, gone over again and again in wax:\n\nBOILER VALVES. OPEN IN THIS ORDER: {ORDER}\n\n'
+      + 'WRONG ORDER AND THE PIPES HAMMER. IT HEARS THE PIPES.',
+  },
 ];

@@ -19,6 +19,7 @@ export function installDebug(game) {
       return game.progress.fuses;
     },
     scare(kind) { game.world.scares?.debugFire(kind); },
+    level: game.level?.debug, // fuse layout, puzzles, wax press: see Level.makeDebug() in src/world/level.js
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },

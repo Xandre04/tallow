@@ -11,6 +11,7 @@ import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
+import { Level } from './world/level.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -43,6 +44,7 @@ async function boot() {
     debugMode: new URLSearchParams(location.search).has('debug'),
   };
   game.input = new Input(game, canvas);
+  game.level = new Level(game); // picks this run's fuse/battery spots (rewrites game.grid) before the world is built
 
   game.setState = (s) => {
     if (s === game.state) return;
@@ -92,6 +94,7 @@ async function boot() {
   game.ui = new UI(game);
 
   await game.world.init();
+  await game.level.init();
   await game.player.init();
   await game.enemy.init();
   await game.post.init();
@@ -143,6 +146,7 @@ async function boot() {
         game.player.update(dt);
         game.enemy.update(dt);
         game.world.update(dt);
+        game.level.update(dt);
       } else if (game.state === 'dead') {
         game.player.updateDead?.(dt);
         game.enemy.updateDead?.(dt);

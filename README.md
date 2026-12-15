@@ -76,7 +76,7 @@ index.html            canvas + #ui overlay + import map
 server.mjs            zero-dependency static server (npm start)
 src/main.js           builds the shared `game` context, state machine (menu/playing/paused/note/dead/won), main loop
 src/core/
-  map.js              the level as an ASCII grid (45 x 33 cells of 3 m)
+  map.js              the level as an ASCII grid (45 x 43 cells of 3 m)
   grid.js             collision (circle vs cells), line of sight (grid DDA), A* pathfinding with path smoothing
   events.js           small event bus the modules talk through
   settings.js         persistent settings + quality presets (QUALITY)

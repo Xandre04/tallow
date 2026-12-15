@@ -5,6 +5,7 @@ window.__bot = (function () {
   const L = (m) => { const s = ((performance.now() - t0) / 1000).toFixed(1) + 's ' + m; log.push(s); };
   for (const ev of ['pickup', 'fusesComplete', 'enemyState', 'enemySpotted', 'scare', 'playerDied', 'playerWon', 'hide', 'stateChanged', 'message'])
     g.events.on(ev, (p) => L(ev + ' ' + JSON.stringify(p, (k, v) => (k === 'locker' || k === 'settings') ? undefined : (typeof v === 'number' ? +v.toFixed(2) : v))));
+  if (g.debug?.level) { g.debug.level.solveValves(); g.debug.level.enterCode(g.debug.level.info().code); } // the bot does not play the puzzles
   const bot = { log, mode: 'collect', evade: true, target: null, path: null, wp: 0, lastProg: 0, lastPos: { x: 0, z: 0 }, stuckT: 0, done: false, hideT: 0 };
   function pickTarget() {
     const w = g.world;

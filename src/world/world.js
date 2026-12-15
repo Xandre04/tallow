@@ -176,7 +176,8 @@ export class World {
     let chunk = 0;
     if (!GLOBAL_MATS.has(matName)) {
       const T = this.game.grid.tile;
-      const cx = Math.max(0, Math.min(2, Math.floor(x / (CHUNK_X * T)))), cz = Math.max(0, Math.min(1, Math.floor(z / (CHUNK_Z * T))));
+      const czMax = Math.ceil(this.game.grid.height / CHUNK_Z) - 1; // 3 chunk rows once the boiler room rows are added
+      const cx = Math.max(0, Math.min(2, Math.floor(x / (CHUNK_X * T)))), cz = Math.max(0, Math.min(czMax, Math.floor(z / (CHUNK_Z * T))));
       chunk = cz * 3 + cx;
     }
     const key = matName + ':' + chunk;

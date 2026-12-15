@@ -7,6 +7,11 @@
 //   C  crate / wax vat (blocks movement, not sight)
 //   *  floor with a ceiling lamp             M  monster spawn
 //   w  patrol waypoint (floor)
+// Boiler room (rows 32+, added by the level update; every older cell kept its coordinates):
+//   O  boiler / furnace (blocks movement)    V  steam valve on the wall behind this floor cell (puzzle)
+//   G  rolling shutter (blocks until the valve puzzle is solved)
+//   S  wax press save point (blocks movement)
+// F and B mark the default spots only: src/world/layout.js moves fuses and batteries between candidate cells each run.
 export const MAP_ROWS = [
   '#############################################',
   '#.......#.............#.........#...........#',
@@ -22,7 +27,7 @@ export const MAP_ROWS = [
   '#...w...#..*.......*..#.........#.....*.....#',
   '#L......####.#######.##.......L.#.....w.....#',
   '#...........w..........................*...##',
-  '#.....*...........*.......w...*.............#',
+  '#.....*...........*.......w...*............S#',
   '####.#######.##########.####.##########.#####',
   '#.......#.......#.......#.........#.........#',
   '#...F...#...*...#...*...#...C.C...#....*....#',
@@ -38,8 +43,18 @@ export const MAP_ROWS = [
   '#....B....*.........*.....w...*.......*.....#',
   '####.###########.############.#####.###.#####',
   '#.......#.............#.............#.......#',
-  '#...*...#....*....w...#......F......#...E...#',
+  '#...*...#....*....w...#.............#...E...#',
   '#...N...#.......L.....#......*......#...*...#',
+  '############.#################.##############',
+  '############.#################.##############',
+  '############.####L.V..V..V..V......##########',
+  '##S....*........#......*...........##########',
+  '##L..B....w.......w.............w..##########',
+  '#################...OO....OO.......#.F...####',
+  '#################...OO....OO.......G..*..####',
+  '#################..................#.....####',
+  '#################.*.....w......*...##########',
+  '#################.................L##########',
   '#############################################',
 ];
 export const TILE = 3;          // metres per cell
@@ -54,4 +69,7 @@ export const FLOOR_ZONES = [
   { type: 'metal',    rect: [37, 29, 43, 31] },  // freight lift landing
   { type: 'wood',     rect: [1, 16, 7, 19] },    // packing room
   { type: 'wood',     rect: [9, 16, 15, 25] },   // stock room
+  { type: 'concrete', rect: [2, 33, 16, 36] },   // service tunnel
+  { type: 'metal',    rect: [17, 34, 34, 41] },  // boiler room (grating)
+  { type: 'metal',    rect: [35, 37, 40, 39] },  // boiler annex behind the shutter
 ];
