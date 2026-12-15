@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TALLOW</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./src/ui/ui.css" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #ui { position: fixed; inset: 0; pointer-events: none; }
+    #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #776; font: 16px Georgia, serif; letter-spacing: .3em; }
+    #boot.err { color: #c55; letter-spacing: 0; padding: 2em; white-space: pre-wrap; font-family: monospace; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="ui"></div>
+  <div id="boot">LOADING</div>
+  <script type="module" src="./src/main.js"></script>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('boot').className = 'err';
+      document.getElementById('boot').textContent = 'Browsers block ES modules on file:// pages.\nRun "npm start" (or "python3 -m http.server 8080") in the game folder and open http://localhost:8080';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+// TALLOW — entry point. Builds the shared `game` context, wires modules and runs the loop. See DESIGN.md.
+import * as THREE from 'three';
+import { Grid } from './core/grid.js';
+import { EventBus } from './core/events.js';
+import { Settings, QUALITY } from './core/settings.js';
+import { Input } from './core/input.js';
+import { Player } from './player/player.js';
+import { World } from './world/world.js';
+import { Enemy } from './enemy/enemy.js';
+import { AudioSystem } from './audio/audio.js';
+import { PostFX } from './render/post.js';
+import { UI } from './ui/ui.js';
+import { installDebug } from './core/debug.js';
+
+const AUTOSTART_KEY = 'tallow.autostart';
+
+async function boot() {
+  const canvas = document.getElementById('game-canvas');
+  const events = new EventBus();
+  const settings = new Settings(events);
+  const q = QUALITY[settings.quality] || QUALITY.medium;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.antialias, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * q.pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = true; // kept on for the whole session so shaders never recompile; lights toggle castShadow
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 120);
+  scene.add(camera);
+
+  const game = {
+    THREE, renderer, scene, camera, events, settings,
+    grid: new Grid(),
+    state: 'menu',
+    progress: { fuses: 0, totalFuses: 5, notesRead: 0, totalNotes: 5, startTime: 0, endTime: 0 },
+    time: { elapsed: 0, dt: 0 },
+    debugMode: new URLSearchParams(location.search).has('debug'),
+  };
+  game.input = new Input(game, canvas);
+
+  game.setState = (s) => {
+    if (s === game.state) return;
+    const prev = game.state; game.state = s;
+    events.emit('stateChanged', { state: s, prev });
+  };
+  game.start = () => {
+    game.audio.init();
+    if (game.state === 'menu') { game.progress.startTime = game.time.elapsed; }
+    game.input.lock();
+    game.setState('playing');
+  };
+  game.pause = () => {
+    if (game.state !== 'playing') return;
+    game.setState('paused');
+    game.input.unlock();
+  };
+  game.resume = () => {
+    if (game.state !== 'paused' && game.state !== 'note') return;
+    game.audio.init();
+    game.input.lock();
+    game.setState('playing');
+  };
+  game.restart = () => { sessionStorage.setItem(AUTOSTART_KEY, '1'); location.reload(); };
+  game.quitToMenu = () => { sessionStorage.removeItem(AUTOSTART_KEY); location.reload(); };
+  game.win = () => {
+    if (game.state !== 'playing') return;
+    game.progress.endTime = game.time.elapsed;
+    game.input.unlock();
+    game.setState('won');
+    events.emit('playerWon', {});
+  };
+  game.lose = (cause = 'unknown') => {
+    if (game.state !== 'playing' && game.state !== 'note') return;
+    if (game.debug?.god) return;
+    game.progress.endTime = game.time.elapsed;
+    game.setState('dead');
+    events.emit('playerDied', { cause });
+    game.input.unlock();
+  };
+
+  game.world = new World(game);
+  game.player = new Player(game);
+  game.enemy = new Enemy(game);
+  game.audio = new AudioSystem(game);
+  game.post = new PostFX(game);
+  game.ui = new UI(game);
+
+  await game.world.init();
+  await game.player.init();
+  await game.enemy.init();
+  await game.post.init();
+  await game.ui.init();
+  installDebug(game);
+
+  // Pointer lock lost while playing (Esc, alt-tab): pause.
+  events.on('pointerlockLost', () => { if (game.state === 'playing') game.pause(); });
+
+  const onResize = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    game.post.setSize(w, h);
+  };
+  window.addEventListener('resize', onResize);
+  events.on('settingsChanged', ({ key }) => {
+    if (key !== 'quality') return;
+    const qq = QUALITY[settings.quality] || QUALITY.medium;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * qq.pixelRatio);
+    onResize();
+  });
+
+  // Warm-up: compile every shader once before the menu appears (avoids hitches on first sight of things).
+  renderer.compile(scene, camera);
+  game.post.render(0);
+
+  document.getElementById('boot')?.remove();
+  game.events.emit('stateChanged', { state: 'menu', prev: null });
+  if (sessionStorage.getItem(AUTOSTART_KEY)) {
+    sessionStorage.removeItem(AUTOSTART_KEY);
+    game.autoStarted = true;
+    game.setState('paused'); // UI shows "click to continue"; first click resumes
+  }
+
+  // Main loop
+  const timer = new THREE.Timer(); timer.connect?.(document);
+  let fpsAcc = 0, fpsFrames = 0;
+  game.fps = 60;
+  function frame(ts) {
+    timer.update(ts);
+    const dt = Math.min(timer.getDelta(), 0.05);
+    game.time.dt = dt;
+    fpsAcc += dt; fpsFrames++;
+    if (fpsAcc >= 0.5) { game.fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
+    try {
+      if (game.state === 'playing') {
+        game.time.elapsed += dt;
+        game.player.update(dt);
+        game.enemy.update(dt);
+        game.world.update(dt);
+      } else if (game.state === 'dead') {
+        game.player.updateDead?.(dt);
+        game.enemy.updateDead?.(dt);
+        game.world.update(dt);
+      }
+      // fear for post FX: 0 far, 1 adjacent
+      const d = game.enemy.distanceToPlayer ?? 99;
+      const target = game.state === 'playing' ? THREE.MathUtils.clamp(1 - (d - 2) / 14, 0, 1) * (game.enemy.state === 'chase' ? 1 : 0.6) : (game.state === 'dead' ? 1 : 0);
+      game.fear = THREE.MathUtils.lerp(game.fear || 0, target, 1 - Math.exp(-dt * 2));
+      game.audio.update(dt);
+      game.ui.update(dt);
+      game.post.render(dt);
+    } catch (e) {
+      console.error(e);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return game;
+}
+
+boot().catch((e) => {
+  console.error(e);
+  const b = document.getElementById('boot');
+  if (b) { b.className = 'err'; b.textContent = 'Failed to start:\n' + (e && e.stack || e); }
+});

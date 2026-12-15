@@ -1,0 +1,107 @@
+<p align="center"><img src="docs/banner.png" alt="TALLOW: a first-person horror game" width="100%"></p>
+
+<p align="center">
+  <b>A short first-person horror game for the browser.</b><br>
+  three.js · plain ES modules · no build step · no downloaded assets
+</p>
+
+<p align="center">
+  <img src="docs/corridor.jpg" width="32%" alt="Something at the end of the corridor">
+  <img src="docs/locker.jpg" width="32%" alt="Hiding in a locker">
+  <img src="docs/death.jpg" width="32%" alt="The Tallow Man">
+</p>
+
+# TALLOW
+
+A short first-person horror game for the browser, built with three.js. Everything you see and hear is generated in code
+or modelled for this project (the monster and the lockers were built in Blender by script): no downloaded models, textures or sound files.
+
+> Ashgrove Chandlery, sub-level 2. The candle works closed in 1931 after its night shift vanished. The gate has slammed
+> behind you, and the freight lift needs five fuses. Something made of wax still walks the floor. It cannot see you.
+> It hears you. And it is drawn to light.
+
+## Run it
+
+Needs Node.js 18 or newer (no `npm install` required to play: three.js is already in `vendor/`).
+
+```bash
+npm start
+```
+
+Then open **http://localhost:8080** in Chrome, Edge or Firefox. Headphones are strongly recommended.
+
+No Node? Any static server works, for example `python3 -m http.server 8080`. Opening `index.html` straight from disk
+does **not** work, because browsers block ES modules on `file://` pages (the page tells you so).
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D | Move |
+| Mouse | Look (click the game to capture the mouse) |
+| Shift | Sprint (uses stamina) |
+| C or Ctrl | Crouch (toggle) |
+| F | Flashlight on/off (the battery drains) |
+| E | Interact: take fuses, batteries, read notes, hide in / leave a locker, use the lift |
+| Esc | Pause |
+
+## How to play
+
+- Find the **5 fuses** hidden around the floor, then take the **freight lift** (bottom-right of the map) to escape.
+- The Tallow Man is **blind**. It hears footsteps (sprinting carries far, walking less, crouching barely) and it is
+  **drawn to light**: shining the flashlight at it, or having it on nearby, gets its attention fast.
+- Break line of sight, kill your light, and **hide in a locker** to lose it. If it sees you climb in, it will open the door.
+- Batteries refill the flashlight. Five notes tell the story of the place.
+- Floors matter: metal plate and puddles are loud, the concrete corridors are quiet.
+- A run takes about 10–20 minutes.
+
+Settings (main menu or pause): mouse sensitivity, volume, graphics quality (low / medium / high), invert Y, FPS counter.
+Use **Low** on weaker laptops: it turns off shadows and post-processing and lowers the resolution.
+
+## Architecture
+
+Plain ES modules, no build step, no backend. `index.html` maps `three` to the vendored copy in `vendor/three`.
+
+```
+index.html            canvas + #ui overlay + import map
+server.mjs            zero-dependency static server (npm start)
+src/main.js           builds the shared `game` context, state machine (menu/playing/paused/note/dead/won), main loop
+src/core/
+  map.js              the level as an ASCII grid (45 x 33 cells of 3 m)
+  grid.js             collision (circle vs cells), line of sight (grid DDA), A* pathfinding with path smoothing
+  events.js           small event bus the modules talk through
+  settings.js         persistent settings + quality presets (QUALITY)
+  input.js            keyboard, mouse, pointer lock
+  debug.js            test hooks, only with ?debug=1
+src/player/player.js  movement, stamina, crouch, flashlight + battery, footstep noise, interaction, lockers, death camera
+src/world/            level geometry (merged per region), canvas textures, props, lockers, lift, pickups,
+                      notes, lamp light pool + flicker, scripted scares
+src/enemy/            brain.js (senses, awareness, patrol/investigate/chase/search state machine; no three.js),
+                      model.js (procedural skinned wax figure + animation), enemy.js (glue)
+src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heartbeat, positional enemy voice (HRTF),
+                      reverb, one-shot effects
+src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
+src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge (spacing rules)
+src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
+assets/models/        tallow.glb (the monster's sculpted body parts) and locker.glb, made in Blender, loaded with
+                      GLTFLoader; each has a procedural fallback
+blender/              tallow_man.py and locker.py build those files (`pip install bpy && python blender/tallow_man.py`);
+                      preview.py renders the assembled monster with Cycles
+tools/                automated play-through bot used for testing (Playwright)
+```
+
+Modules never import each other. Each gets the shared `game` object (`game.player`, `game.enemy`, `game.grid`,
+`game.events`, ...) and talks through events such as `noise`, `footstep`, `pickup`, `hide`, `enemyState`, `scare`.
+`DESIGN.md` has the full contracts; `DECISIONS.md` lists the choices made along the way.
+
+### Testing
+
+`tools/play.mjs` launches Chrome with Playwright, clicks Play and injects `tools/bot.js`, which plays the game through
+the real input object (held keys and E presses), with the monster fully active. It logs every pickup, enemy state
+change, scare, death and win, takes screenshots, and reports console errors. To run it you need `npm install` (for
+Playwright) and a running server:
+
+```bash
+npm install && npm start &
+node tools/play.mjs myrun '{"maxMin":14}'
+```

@@ -1,0 +1,270 @@
+/* TALLOW — UI styles. System fonts only. #ui root is pointer-events:none; interactive parts opt back in. */
+.tallow-ui {
+  --ink: #d8d2c0;
+  --dim: #8d877a;
+  --faint: #5d594f;
+  --wax: #e2c98a;
+  --blood: #8e1d14;
+  --serif: Georgia, 'Times New Roman', Times, serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--serif);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.tallow-ui * { box-sizing: border-box; }
+.tallow-ui .hidden-store { display: none; }
+.tallow-ui .slot { display: contents; }
+
+/* ---------- screens ---------- */
+.tallow-ui .screen {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .45s ease, visibility 0s linear .45s;
+}
+.tallow-ui .screen.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .45s ease, visibility 0s; }
+
+.tallow-ui .btn {
+  pointer-events: auto;
+  font: 500 clamp(15px, 2.1vh, 20px)/1 var(--serif);
+  letter-spacing: .18em; text-transform: uppercase;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: .7em 1.6em; min-width: 12em;
+  cursor: pointer;
+  position: relative;
+  transition: color .2s, border-color .2s, background .2s, letter-spacing .25s, text-shadow .2s;
+}
+.tallow-ui .btn:hover, .tallow-ui .btn:focus-visible {
+  color: #f1e7c8; outline: none;
+  border-color: rgba(226, 201, 138, .28);
+  background: linear-gradient(90deg, transparent, rgba(226, 201, 138, .08), transparent);
+  letter-spacing: .24em;
+  text-shadow: 0 0 12px rgba(255, 190, 90, .45);
+}
+.tallow-ui .btn:active { color: #fff; background: rgba(226, 201, 138, .14); }
+.tallow-ui .btn.primary { color: var(--ink); }
+.tallow-ui .buttons { display: flex; flex-direction: column; align-items: center; gap: .35em; margin-top: 1.4em; }
+.tallow-ui .buttons.row { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: .8em; }
+
+/* ---------- main menu ---------- */
+.tallow-ui .menu {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(0,0,0,.25) 0%, rgba(0,0,0,.72) 60%, rgba(0,0,0,.97) 100%),
+    linear-gradient(180deg, rgba(10,9,6,.5), rgba(0,0,0,.6));
+}
+.tallow-ui .menu-inner { text-align: center; padding: 2vh 4vw; }
+.tallow-ui .title {
+  margin: 0;
+  font: 400 clamp(64px, 17vh, 190px)/0.95 var(--serif);
+  letter-spacing: .16em; padding-left: .16em;
+  color: #e9dcb8;
+  text-shadow: 0 0 18px rgba(255, 176, 74, .35), 0 0 60px rgba(255, 140, 40, .18), 0 2px 0 #000;
+  animation: tallow-flicker 7s infinite steps(1, end);
+  position: relative;
+}
+.tallow-ui .title::after {
+  content: attr(data-text);
+  position: absolute; inset: 0; padding-left: .16em;
+  color: transparent;
+  text-shadow: 3px 0 rgba(160, 20, 10, .35), -3px 0 rgba(20, 90, 110, .25);
+  opacity: 0; animation: tallow-ghost 7s infinite steps(1, end);
+  pointer-events: none;
+}
+@keyframes tallow-flicker {
+  0%, 100% { opacity: 1; }
+  41% { opacity: .55; } 42% { opacity: 1; } 43.5% { opacity: .3; } 44% { opacity: .95; }
+  71% { opacity: .82; } 71.6% { opacity: 1; }
+  88% { opacity: .15; } 88.4% { opacity: .9; } 89% { opacity: .4; } 89.5% { opacity: 1; }
+}
+@keyframes tallow-ghost { 0%, 100% { opacity: 0; } 43.5% { opacity: 1; } 44% { opacity: 0; } 88% { opacity: 1; } 89.5% { opacity: 0; } }
+.tallow-ui .subtitle-line {
+  margin-top: 1.2vh;
+  font: italic clamp(15px, 2.4vh, 24px) var(--serif);
+  color: var(--dim); letter-spacing: .12em;
+}
+.tallow-ui .hook {
+  margin: 2.4vh auto 1vh; max-width: 34em;
+  font: clamp(13px, 1.9vh, 18px)/1.5 var(--serif);
+  color: #9d9584;
+}
+.tallow-ui .menu .buttons { margin-top: 3.2vh; }
+.tallow-ui .hint {
+  margin-top: 4vh;
+  font: clamp(11px, 1.5vh, 13px) var(--mono);
+  letter-spacing: .3em; text-transform: uppercase; color: var(--faint);
+}
+.tallow-ui .hint::before { content: '\25D6\25D7  '; letter-spacing: 0; }
+
+/* ---------- panels (pause / settings / how-to) ---------- */
+.tallow-ui .panel-screen { background: radial-gradient(ellipse at center, rgba(0,0,0,.6), rgba(0,0,0,.92)); }
+.tallow-ui .panel {
+  min-width: min(380px, 90vw); max-width: 92vw; max-height: 94vh; overflow: auto;
+  padding: clamp(18px, 4vh, 40px) clamp(20px, 4vw, 54px);
+  background: linear-gradient(180deg, rgba(20, 19, 15, .86), rgba(8, 8, 6, .9));
+  border: 1px solid rgba(216, 210, 192, .1);
+  box-shadow: 0 30px 80px rgba(0,0,0,.8), inset 0 0 60px rgba(0,0,0,.6);
+  text-align: center;
+}
+.tallow-ui .panel.wide { width: min(760px, 92vw); }
+.tallow-ui .panel h2 {
+  margin: 0 0 .8em; font: 400 clamp(24px, 4.4vh, 40px) var(--serif);
+  letter-spacing: .3em; text-transform: uppercase; color: #cfc6ae;
+}
+.tallow-ui .panel h3 { margin: 0 0 .5em; font: 400 15px var(--serif); letter-spacing: .25em; text-transform: uppercase; color: var(--wax); }
+
+.tallow-ui .settings { display: grid; gap: clamp(8px, 1.8vh, 16px); text-align: left; max-width: 520px; margin: 0 auto; }
+.tallow-ui .settings .row { display: grid; grid-template-columns: 1fr 1.3fr 3.5em; align-items: center; gap: 14px; cursor: pointer; }
+.tallow-ui .settings .row > span { color: var(--dim); font-size: clamp(14px, 2vh, 17px); }
+.tallow-ui .settings output { font: 13px var(--mono); color: var(--ink); text-align: right; }
+.tallow-ui .settings input, .tallow-ui .settings select { pointer-events: auto; }
+.tallow-ui input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; }
+.tallow-ui input[type=range]::-webkit-slider-runnable-track { height: 2px; background: #4a463d; }
+.tallow-ui input[type=range]::-moz-range-track { height: 2px; background: #4a463d; }
+.tallow-ui input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -8px; background: #d9c99c; border: 0; box-shadow: 0 0 8px rgba(255,180,80,.4); }
+.tallow-ui input[type=range]::-moz-range-thumb { width: 12px; height: 18px; background: #d9c99c; border: 0; border-radius: 0; }
+.tallow-ui select {
+  font: 15px var(--serif); color: var(--ink); background: #15140f; border: 1px solid #4a463d; padding: 5px 8px; cursor: pointer;
+}
+.tallow-ui select:focus, .tallow-ui input:focus-visible { outline: 1px solid rgba(226, 201, 138, .5); }
+.tallow-ui input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 0;
+  border: 1px solid #6a6456; background: #12110d; cursor: pointer; display: grid; place-content: center;
+}
+.tallow-ui input[type=checkbox]::before { content: ''; width: 10px; height: 10px; background: #d9c99c; transform: scale(0); transition: transform .12s; }
+.tallow-ui input[type=checkbox]:checked::before { transform: scale(1); }
+
+.tallow-ui .howto { display: grid; grid-template-columns: 1fr 1.25fr; gap: clamp(16px, 4vw, 48px); text-align: left; }
+.tallow-ui .howto p, .tallow-ui .howto li { font-size: clamp(14px, 1.9vh, 16px); line-height: 1.5; color: #b8b09c; }
+.tallow-ui .howto p { margin: 0 0 1.1em; }
+.tallow-ui .howto ul { margin: 0; padding-left: 1.1em; }
+.tallow-ui .howto b { color: var(--ink); font-weight: normal; border-bottom: 1px solid rgba(226,201,138,.4); }
+.tallow-ui .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; align-items: center; }
+.tallow-ui .keys dt {
+  font: 12px var(--mono); color: var(--ink); text-align: center;
+  border: 1px solid #5a5548; border-bottom-width: 2px; padding: 3px 8px; background: rgba(255,255,255,.03);
+}
+.tallow-ui .keys dd { margin: 0; color: #b8b09c; font-size: clamp(14px, 1.9vh, 16px); }
+
+/* ---------- death / win ---------- */
+.tallow-ui .end { transition: opacity 1.4s ease, visibility 0s linear 1.4s; }
+.tallow-ui .end.on { transition: opacity 1.4s ease, visibility 0s; }
+.tallow-ui .death { background: radial-gradient(ellipse at center, rgba(40, 3, 2, .82), rgba(0,0,0,.97) 70%); }
+.tallow-ui .win { background: radial-gradient(ellipse at center, #0b0b09, #000 70%); }
+.tallow-ui .end-inner { text-align: center; padding: 4vh 4vw; }
+.tallow-ui .end-title {
+  margin: 0; font: 400 clamp(36px, 9vh, 96px)/1.05 var(--serif); letter-spacing: .12em;
+}
+.tallow-ui .death .end-title { color: #b5281c; text-shadow: 0 0 30px rgba(180, 20, 10, .5), 0 2px 0 #000; animation: tallow-flicker 5s infinite steps(1, end); }
+.tallow-ui .win .end-title { color: #e9dcb8; text-shadow: 0 0 24px rgba(255, 190, 90, .3); }
+.tallow-ui .end-sub { margin: 2vh auto 0; max-width: 32em; font: italic clamp(14px, 2vh, 18px)/1.5 var(--serif); color: var(--dim); }
+.tallow-ui .stats { display: flex; justify-content: center; gap: clamp(20px, 5vw, 64px); margin: 4vh 0 1vh; flex-wrap: wrap; }
+.tallow-ui .stats div { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.tallow-ui .stats span { font-size: 12px; letter-spacing: .25em; text-transform: uppercase; color: var(--faint); }
+.tallow-ui .stats b { font: 400 clamp(20px, 3.6vh, 30px) var(--mono); color: var(--ink); }
+
+/* ---------- click to continue ---------- */
+.tallow-ui .click { background: radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.9)); cursor: pointer; }
+.tallow-ui .click-inner { text-align: center; }
+.tallow-ui .click-title { font: 400 clamp(24px, 5vh, 44px) var(--serif); letter-spacing: .3em; text-transform: uppercase; color: #d8cdae; animation: tallow-breathe 2.4s ease-in-out infinite; }
+.tallow-ui .click-sub { margin-top: 1.4vh; font: italic 15px var(--serif); color: var(--faint); letter-spacing: .1em; }
+@keyframes tallow-breathe { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* ---------- HUD ---------- */
+.tallow-ui .hud { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; pointer-events: none; }
+.tallow-ui .hud.on { opacity: 1; }
+.tallow-ui #hud-crosshair {
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: rgba(230, 222, 200, .55); box-shadow: 0 0 3px rgba(0,0,0,.9);
+}
+.tallow-ui .hud-fuses {
+  position: absolute; left: clamp(14px, 2.4vw, 32px); top: clamp(12px, 2.4vh, 28px);
+  display: flex; align-items: center; gap: 6px;
+}
+.tallow-ui .hud-fuses .lbl { font: 11px var(--mono); letter-spacing: .3em; color: var(--faint); margin-right: 6px; }
+.tallow-ui .fuse svg { width: 11px; height: 22px; display: block; fill: none; stroke: #4f4b42; stroke-width: 1; transition: fill .4s, stroke .4s, filter .4s; }
+.tallow-ui .fuse.got svg { fill: #c9a85a; stroke: #f0d89a; filter: drop-shadow(0 0 4px rgba(255, 190, 80, .7)); }
+
+.tallow-ui .hud-bars {
+  position: absolute; left: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 3vh, 32px);
+  display: flex; flex-direction: column; gap: 10px; width: clamp(120px, 16vw, 200px);
+}
+.tallow-ui .bar { position: relative; height: 4px; background: rgba(255,255,255,.08); overflow: hidden; flex: 1; }
+.tallow-ui .bar .fill { position: absolute; inset: 0; transform-origin: 0 50%; background: #b9b29d; transition: transform .15s linear; }
+.tallow-ui .stamina { flex: none; opacity: 0; transition: opacity .5s; }
+.tallow-ui .stamina.on { opacity: .85; }
+.tallow-ui .stamina .fill { background: #8f9a86; }
+.tallow-ui .stamina.low .fill { background: #9a5a44; }
+.tallow-ui .battery { display: flex; align-items: center; gap: 10px; }
+.tallow-ui .battery .fill { background: #d8c78f; }
+.tallow-ui .battery.low .fill { background: #b2402c; animation: tallow-breathe 1s infinite; }
+.tallow-ui .torch svg { width: 30px; height: 15px; display: block; fill: #d8cfb4; stroke: #e8d9a0; stroke-width: 1.1; transition: opacity .3s; }
+.tallow-ui .torch svg .beam { fill: none; transition: opacity .3s; }
+.tallow-ui .torch.off svg { opacity: .3; }
+.tallow-ui .torch.off svg .beam { opacity: 0; }
+
+.tallow-ui .prompt {
+  position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%);
+  font: 16px var(--serif); letter-spacing: .08em; color: #e3dac2; white-space: nowrap;
+  text-shadow: 0 1px 3px #000, 0 0 10px #000;
+  opacity: 0; transition: opacity .15s;
+}
+.tallow-ui .prompt.on { opacity: 1; }
+.tallow-ui .prompt .key {
+  display: inline-block; font: 12px var(--mono); padding: 2px 6px; margin-right: 4px; vertical-align: 1px;
+  border: 1px solid rgba(227, 218, 194, .6); border-bottom-width: 2px; background: rgba(0,0,0,.4);
+}
+.tallow-ui .subtitle {
+  position: absolute; left: 50%; bottom: clamp(48px, 13vh, 120px); transform: translateX(-50%);
+  max-width: 80vw; text-align: center;
+  font: italic clamp(15px, 2.3vh, 21px)/1.4 var(--serif); color: #e6dcc0;
+  text-shadow: 0 1px 4px #000, 0 0 14px #000;
+  opacity: 0; transition: opacity .9s ease;
+}
+.tallow-ui .subtitle.on { opacity: 1; transition: opacity .25s ease; }
+.tallow-ui .fps {
+  position: absolute; right: 12px; top: 10px; font: 12px var(--mono); color: #9fd29a; text-shadow: 0 1px 2px #000;
+  display: none;
+}
+.tallow-ui .fps.on { display: block; }
+
+/* note */
+.tallow-ui .note-wrap {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.62); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .35s, visibility 0s linear .35s;
+}
+.tallow-ui .note-wrap.on { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; transition: opacity .35s, visibility 0s; }
+.tallow-ui .note {
+  width: min(560px, 86vw); max-height: 86vh; overflow: auto;
+  padding: clamp(22px, 5vh, 48px) clamp(22px, 4vw, 52px);
+  color: #2b2116;
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(120, 80, 30, .25), transparent 40%),
+    radial-gradient(ellipse at 85% 90%, rgba(90, 55, 20, .35), transparent 45%),
+    radial-gradient(circle at 70% 30%, rgba(140, 100, 40, .12) 0 8%, transparent 9%),
+    linear-gradient(175deg, #d6c49b, #c2ab7c 60%, #a98f5f);
+  box-shadow: 0 20px 70px rgba(0,0,0,.9), inset 0 0 50px rgba(70, 40, 10, .55);
+  transform: rotate(-1.2deg);
+  font-family: var(--serif);
+  filter: sepia(.2) contrast(1.02);
+}
+.tallow-ui .note h2 { margin: 0 0 .9em; font: italic 400 clamp(19px, 3.2vh, 26px) var(--serif); border-bottom: 1px solid rgba(60, 40, 20, .35); padding-bottom: .4em; }
+.tallow-ui .note p { margin: 0 0 .9em; font-size: clamp(15px, 2.2vh, 18px); line-height: 1.55; }
+.tallow-ui .note-hint { margin-top: 1.4em; font: 11px var(--mono); letter-spacing: .15em; color: rgba(50, 35, 20, .6); text-align: right; }
+
+/* fade-to-black for the win sequence */
+.tallow-ui .fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 1.4s ease; pointer-events: none; }
+.tallow-ui .fade.on { opacity: 1; }
+
+@media (max-height: 560px) {
+  .tallow-ui .buttons { margin-top: .8em; gap: .1em; }
+  .tallow-ui .btn { padding: .55em 1.4em; }
+  .tallow-ui .hint { margin-top: 2vh; }
+}
+@media (max-width: 700px) {
+  .tallow-ui .howto { grid-template-columns: 1fr; }
+}
