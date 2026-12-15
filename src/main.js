@@ -11,6 +11,10 @@ import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
+import { RunTimer } from './ui/timer.js';
+import { Collection } from './ui/collection.js';
+import { Achievements } from './ui/achievements.js';
+import { Captions } from './ui/captions.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -96,6 +100,7 @@ async function boot() {
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  for (const [k, C] of [['timer', RunTimer], ['collection', Collection], ['achievements', Achievements], ['captions', Captions]]) { game[k] = new C(game); game[k].init(); }
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -154,6 +159,7 @@ async function boot() {
       game.fear = THREE.MathUtils.lerp(game.fear || 0, target, 1 - Math.exp(-dt * 2));
       game.audio.update(dt);
       game.ui.update(dt);
+      game.timer.update(dt); game.achievements.update(dt); game.captions.update(dt);
       game.post.render(dt);
     } catch (e) {
       console.error(e);

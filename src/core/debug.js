@@ -22,6 +22,11 @@ export function installDebug(game) {
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
+    // meta UI (timer / achievements / notes collection / captions)
+    unlock(id) { return game.achievements?.unlock(id); },
+    resetMeta() { game.achievements?.reset(); for (const k of ['tallow.best.v1', 'tallow.notesFound.v1']) localStorage.removeItem(k); },
+    caption(text, opts) { game.events.emit('caption', { text, ...opts }); },
+    findNote(key) { game.collection?.markFound(key); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

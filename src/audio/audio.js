@@ -240,6 +240,7 @@ export class AudioSystem {
   // ------------------------------------------------------------------ one-shots
   /** Play a named one-shot (see sfx.js). pos {x, y?, z} makes it positional. Returns true if it played. */
   playSfx(name, pos, opt) {
+    this.game.events?.emit('sfx', { name, pos }); // captions etc. (also when audio is unavailable)
     if (!this.ready) return false;
     const rec = SFX[name];
     if (!rec) return false;

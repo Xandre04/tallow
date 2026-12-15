@@ -197,10 +197,10 @@ export class UI {
   wantedScreen() {
     const g = this.game;
     switch (g.state) {
-      case 'menu': return this.current === 'settings' || this.current === 'howto' ? this.current : 'menu';
+      case 'menu': return ['settings', 'howto', 'achievements', 'collection'].includes(this.current) ? this.current : 'menu';
       case 'paused':
         if (g.autoStarted) return 'click';
-        return this.current === 'settings' ? 'settings' : 'pause';
+        return this.current === 'settings' || this.current === 'collection' ? this.current : 'pause';
       case 'dead': return this.current === 'death' ? 'death' : null;   // shown after a delay
       case 'won': return this.current === 'win' ? 'win' : null;
       default: return null;
@@ -243,7 +243,7 @@ export class UI {
       else if (code === 'Escape') this.closeNote(true);
       return;
     }
-    if (code === 'Escape' && (this.current === 'settings' || this.current === 'howto')) this.back();
+    if (code === 'Escape' && ['settings', 'howto', 'achievements', 'collection'].includes(this.current)) this.back();
   }
 
   // ---------- settings ----------
@@ -339,6 +339,7 @@ export class UI {
       this.$('win-time').textContent = fmtTime((p.endTime || g.time.elapsed) - (p.startTime || 0));
       this.$('win-fuses').textContent = `${p.fuses} / ${p.totalFuses ?? 5}`;
       this.$('win-notes').textContent = `${p.notesRead} / ${p.totalNotes ?? 5}`;
+      g.events.emit('winScreen', {});
       this.show('win');
     }, 1500);
   }
