@@ -26,6 +26,11 @@ export function installDebug(game) {
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },
+    freeWorkers(n = 3) { return game.story?.debugFree(n); },
+    story() { return game.story?.debugInfo(); },
+    playIntro() { game.intro?.play(); },
+    skipIntro() { game.intro?.finish(true); },
+    whisper(near = true) { return game.whispers?.debugWhisper(near); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

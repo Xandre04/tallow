@@ -13,6 +13,9 @@ import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
 import { Level } from './world/level.js';
 import { ControlsUI } from './ui/controls.js';
+import { Story } from './world/story.js';
+import { Whispers } from './audio/whispers.js';
+import { Intro } from './ui/intro.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -101,6 +104,9 @@ async function boot() {
   await game.post.init();
   await game.ui.init();
   game.controls = new ControlsUI(game); // rebinding panel, gamepad menus, touch controls
+  game.story = new Story(game); await game.story.init();
+  game.whispers = new Whispers(game);
+  game.intro = new Intro(game); game.intro.init();
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -150,6 +156,7 @@ async function boot() {
         game.enemy.update(dt);
         game.world.update(dt);
         game.level.update(dt);
+        game.story.update(dt);
       } else if (game.state === 'dead') {
         game.player.updateDead?.(dt);
         game.enemy.updateDead?.(dt);
@@ -159,6 +166,8 @@ async function boot() {
       const d = game.enemy.distanceToPlayer ?? 99;
       const target = game.state === 'playing' ? THREE.MathUtils.clamp(1 - (d - 2) / 14, 0, 1) * (game.enemy.state === 'chase' ? 1 : 0.6) : (game.state === 'dead' ? 1 : 0);
       game.fear = THREE.MathUtils.lerp(game.fear || 0, target, 1 - Math.exp(-dt * 2));
+      game.intro.update(dt);
+      game.whispers.update(dt);
       game.audio.update(dt);
       game.ui.update(dt);
       game.post.render(dt);

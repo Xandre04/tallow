@@ -1,0 +1,24 @@
+/* STORY: intro cutscene overlay + the "night shift freed" ending. Loaded by src/ui/intro.js. */
+.tallow-ui .story-intro { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 40; }
+.tallow-ui .story-intro.on { display: block; pointer-events: auto; cursor: none; }
+.tallow-ui .story-intro .intro-black { position: absolute; inset: 0; background: #000; }
+.tallow-ui .story-intro .intro-card {
+  position: absolute; left: 50%; transform: translateX(-50%); width: min(44em, 86vw); text-align: center; opacity: 0;
+  font: italic clamp(16px, 2.6vh, 24px)/1.6 var(--serif, Georgia, serif); color: #d8cfb6; text-shadow: 0 2px 6px #000;
+}
+.tallow-ui .story-intro .intro-card p { margin: 0 0 .7em; }
+.tallow-ui .story-intro .intro-card.center { top: 50%; transform: translate(-50%, -50%); }
+.tallow-ui .story-intro .intro-card.intro-small { font-style: normal; letter-spacing: .35em; text-transform: uppercase; font-size: clamp(13px, 1.9vh, 17px); color: #a59d88; }
+.tallow-ui .story-intro .intro-card.lower { bottom: 12vh; }
+.tallow-ui .story-intro .intro-card.intro-title { font-style: normal; letter-spacing: .3em; text-transform: uppercase; color: var(--wax, #e2c98a); font-size: clamp(15px, 2.4vh, 22px); }
+.tallow-ui .story-intro .intro-skip {
+  position: absolute; right: 2.2vw; bottom: 2.4vh; font: 12px var(--mono, monospace); letter-spacing: .2em; text-transform: uppercase;
+  color: rgba(200, 190, 165, .55); animation: story-skip-pulse 2.6s ease-in-out infinite;
+}
+@keyframes story-skip-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+
+/* better ending */
+.tallow-ui .win.freed { background: radial-gradient(ellipse at 50% 70%, #2a1d0c, #0a0704 55%, #000 85%); }
+.tallow-ui .win.freed .end-title { color: #f3dfa8; text-shadow: 0 0 30px rgba(255, 196, 100, .55), 0 0 4px rgba(255, 220, 160, .6); }
+.tallow-ui .win.freed .end-sub { color: #c9b994; }
+.tallow-ui .win.freed .story-freed b { color: #f0d79a; }
