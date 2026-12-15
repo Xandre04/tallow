@@ -17,6 +17,7 @@ import { ControlsUI } from './ui/controls.js';
 import { Story } from './world/story.js';
 import { Whispers } from './audio/whispers.js';
 import { Intro } from './ui/intro.js';
+import { installDifficulty } from './core/difficulty.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -110,6 +111,7 @@ async function boot() {
   game.whispers = new Whispers(game);
   game.intro = new Intro(game); game.intro.init();
   await game.items.init();
+  installDifficulty(game);
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.

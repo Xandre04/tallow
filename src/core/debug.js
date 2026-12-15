@@ -28,6 +28,9 @@ export function installDebug(game) {
     holdBreath(on = true) { if (on) game.input.keys.add('Space'); else game.input.keys.delete('Space'); },
     doors() { return game.world.doors?.debugInfo(); },
     door(i, action = 'toggle', quiet = false) { return game.world.doors?.debugUse(i, action, quiet); },
+    setDifficulty(id) { game.settings.set('difficulty', id); return { ...game.difficulty }; },
+    enemyPhase(instant = true) { game.enemy.phase?.trigger(instant); return game.enemy.phase?.phase; },
+    enemyInfo() { const e = game.enemy; return { phase: e.phase?.phase, blend: e.phase?.blend, busy: e.phase?.busy, melt: e.melt?.heat, mods: { ...e.brain.mods }, trails: e.trails?.info(), floor: game.world.getFloorType(e.position.x, e.position.z) }; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },
