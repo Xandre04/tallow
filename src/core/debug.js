@@ -21,6 +21,8 @@ export function installDebug(game) {
     scare(kind) { game.world.scares?.debugFire(kind); },
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
+    doors() { return game.world.doors?.debugInfo(); },
+    door(i, action = 'toggle', quiet = false) { return game.world.doors?.debugUse(i, action, quiet); },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     info() {
       return {

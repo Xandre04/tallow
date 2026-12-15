@@ -36,6 +36,8 @@ window.__bot = (function () {
     if (g.state === 'dead' || g.state === 'won') { L('END ' + g.state); bot.done = true; g.input.keys.clear(); return; }
     if (g.state !== 'playing') return;
     const e = g.enemy;
+    // doors: shove open a closed door the bot is walking into
+    const fd = g.world.getInteractable(P.eye, P.forward); if (fd && fd.kind === 'door' && fd.door.closed && !P.isHidden) g.input.pressed.add('KeyE');
     // Evasion: when chased and close, kill the light, run away from it and hide in a locker if one is near.
     const closeSeen = e.distanceToPlayer < 9 && g.grid.hasLineOfSight(e.position.x, e.position.z, P.position.x, P.position.z);
     if (bot.evade && (e.state === 'chase' || closeSeen) && e.distanceToPlayer < 14 && bot.mode !== 'hide' && bot.mode !== 'hiding' && bot.mode !== 'flee') {

@@ -3,6 +3,7 @@
 import { MAP_ROWS, TILE, WALL_HEIGHT } from './map.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DOOR_HALF = 0.1; // half thickness of a closed door panel (collision)
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 export class Grid {
@@ -15,7 +16,46 @@ export class Grid {
     this.cells = rows.join('');
     // Cells dynamically blocked at runtime (none by default). Key = index.
     this.extraBlocked = new Set();
+    // Closed doors (src/world/doors.js): a thin panel across the middle of a cell. 0 = none/open,
+    // 1 = panel plane z = cell centre (passage along z), 2 = plane x = cell centre (passage along x).
+    this.doorState = new Uint8Array(this.width * this.height);
+    this.closedDoors = 0;   // count, so every door check is skipped when there are none
+    this.doorCost = 4;      // extra A* cost for stepping through a closed door cell
   }
+
+  /** Set/clear a closed door panel in cell (cx, cz). `passage` = 'x' | 'z', the axis you walk through it along. */
+  setDoorClosed(cx, cz, closed, passage = 'z') {
+    const i = this.index(cx, cz), v = closed ? (passage === 'z' ? 1 : 2) : 0;
+    if (!!this.doorState[i] !== !!v) this.closedDoors += v ? 1 : -1;
+    this.doorState[i] = v;
+  }
+  isDoorClosed(cx, cz) { return this.inBounds(cx, cz) && this.doorState[this.index(cx, cz)] !== 0; }
+  /** True when segment a->b strictly crosses the closed door panel of cell (cx, cz). */
+  doorCuts(cx, cz, ax, az, bx, bz) {
+    if (!this.inBounds(cx, cz)) return false;
+    const s = this.doorState[this.index(cx, cz)]; if (!s) return false;
+    const T = TILE, pa = s === 1 ? az : ax, pb = s === 1 ? bz : bx, c = ((s === 1 ? cz : cx) + 0.5) * T;
+    const da = pa - c, db = pb - c; if (da * db >= 0) return false;
+    const t = da / (da - db), u = s === 1 ? ax + (bx - ax) * t : az + (bz - az) * t, u0 = (s === 1 ? cx : cz) * T;
+    return u >= u0 && u <= u0 + T;
+  }
+  /** Number of closed door panels the straight segment a->b crosses (walls ignored). */
+  closedDoorsBetween(ax, az, bx, bz) {
+    if (!this.closedDoors) return 0;
+    let cx = Math.floor(ax / TILE), cz = Math.floor(az / TILE), n = this.doorCuts(cx, cz, ax, az, bx, bz) ? 1 : 0;
+    const tx = Math.floor(bx / TILE), tz = Math.floor(bz / TILE), dx = bx - ax, dz = bz - az;
+    const stepX = Math.sign(dx), stepZ = Math.sign(dz);
+    const tDeltaX = stepX ? Math.abs(TILE / dx) : Infinity, tDeltaZ = stepZ ? Math.abs(TILE / dz) : Infinity;
+    let tMaxX = stepX > 0 ? ((cx + 1) * TILE - ax) / dx : stepX < 0 ? (cx * TILE - ax) / dx : Infinity;
+    let tMaxZ = stepZ > 0 ? ((cz + 1) * TILE - az) / dz : stepZ < 0 ? (cz * TILE - az) / dz : Infinity;
+    for (let i = 0; i < 256 && !(cx === tx && cz === tz); i++) {
+      if (tMaxX < tMaxZ) { cx += stepX; tMaxX += tDeltaX; } else { cz += stepZ; tMaxZ += tDeltaZ; }
+      if (this.doorCuts(cx, cz, ax, az, bx, bz)) n++;
+    }
+    return n;
+  }
+  /** Noise attenuation factor between two points: 0.6 per closed door in the way. */
+  doorMuffle(ax, az, bx, bz) { const n = this.closedDoorsBetween(ax, az, bx, bz); return n ? Math.pow(0.6, n) : 1; }
 
   index(cx, cz) { return cz * this.width + cx; }
   inBounds(cx, cz) { return cx >= 0 && cz >= 0 && cx < this.width && cz < this.height; }
@@ -54,8 +94,11 @@ export class Grid {
     const minCz = Math.floor((z - r) / TILE), maxCz = Math.floor((z + r) / TILE);
     for (let cz = minCz; cz <= maxCz; cz++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
-        if (!this.isBlocked(cx, cz)) continue;
-        const x0 = cx * TILE, x1 = x0 + TILE, z0 = cz * TILE, z1 = z0 + TILE;
+        let x0 = cx * TILE, x1 = x0 + TILE, z0 = cz * TILE, z1 = z0 + TILE;
+        if (!this.isBlocked(cx, cz)) {
+          const ds = this.closedDoors ? this.doorState[this.index(cx, cz)] : 0; if (!ds) continue;
+          if (ds === 1) { z0 += TILE / 2 - DOOR_HALF; z1 = z0 + 2 * DOOR_HALF; } else { x0 += TILE / 2 - DOOR_HALF; x1 = x0 + 2 * DOOR_HALF; }
+        }
         const px = Math.max(x0, Math.min(x, x1)), pz = Math.max(z0, Math.min(z, z1));
         let dx = x - px, dz = z - pz; const d2 = dx * dx + dz * dz;
         if (d2 >= r * r) continue;
@@ -81,9 +124,12 @@ export class Grid {
     const tDeltaX = stepX ? Math.abs(TILE / dx) : Infinity, tDeltaZ = stepZ ? Math.abs(TILE / dz) : Infinity;
     let tMaxX = stepX > 0 ? ((cx + 1) * TILE - ax) / dx : stepX < 0 ? (cx * TILE - ax) / dx : Infinity;
     let tMaxZ = stepZ > 0 ? ((cz + 1) * TILE - az) / dz : stepZ < 0 ? (cz * TILE - az) / dz : Infinity;
+    const doors = this.closedDoors > 0;
+    if (doors && this.doorCuts(cx, cz, ax, az, bx, bz)) return false;
     for (let i = 0; i < 256; i++) {
       if (cx === tx && cz === tz) return true;
       if (tMaxX < tMaxZ) { cx += stepX; tMaxX += tDeltaX; } else { cz += stepZ; tMaxZ += tDeltaZ; }
+      if (doors && this.doorCuts(cx, cz, ax, az, bx, bz)) return false; // closed door panel (also in the target cell)
       if (cx === tx && cz === tz) return true; // target cell itself never blocks (e.g. a hidden player in a locker)
       if (this.blocksSight(cx, cz)) return false;
     }
@@ -128,7 +174,7 @@ export class Grid {
         if (this.isBlocked(nx, nz)) continue;
         if (dx && dz && (this.isBlocked(cx + dx, cz) || this.isBlocked(cx, cz + dz))) continue;
         const ni = this.index(nx, nz); if (closed[ni]) continue;
-        const ng = gScore[cur] + (dx && dz ? 1.414 : 1);
+        const ng = gScore[cur] + (dx && dz ? 1.414 : 1) + (this.doorState[ni] ? this.doorCost : 0);
         if (ng < gScore[ni]) { gScore[ni] = ng; came[ni] = cur; f[ni] = ng + h(ni); open.push(ni); }
       }
     }

@@ -59,6 +59,7 @@ export class Brain {
     // hiding
     this.lockerKill = null; this.lockerKillT = 0;
     this.killed = false; this.killCd = 0;
+    this.hold = 0;                // > 0: stand still this long (src/world/doors.js: opening or bashing a door)
     // animation hints
     this.anim = { sniff: false, armsUp: 0, alert: 0, lockerReach: false };
   }
@@ -102,7 +103,7 @@ export class Brain {
     if (this.grace > 0 || this.killed) return;
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
     const los = this.grid.hasLineOfSight(this.pos.x, this.pos.z, x, z);
-    const r = radius * (los ? 1 : 0.5);
+    const r = radius * (los ? 1 : 0.5) * (los ? 1 : this.grid.doorMuffle?.(x, z, this.pos.x, this.pos.z) ?? 1); // closed doors muffle
     if (d > r || r <= 0) return;
     const p = this.game.player;
     const playerBased = p && !p.isHidden && Math.hypot(p.position.x - x, p.position.z - z) < 2.5 && source !== 'world';
@@ -282,6 +283,7 @@ export class Brain {
     }
 
     // ---- movement
+    if (this.hold > 0) { this.hold -= dt; goal = null; }
     if (goal && speed > 0) {
       const arrived = this.moveTo(goal, speed, dt, direct, arriveDist);
       if (arrived) this.onArrive();

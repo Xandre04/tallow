@@ -10,6 +10,7 @@ import { NOTES } from './notes.js';
 import { FLOOR_ZONES } from '../core/map.js';
 import { ScareDirector } from './scares.js';
 import { loadGeometries } from './assets.js';
+import { Doors } from './doors.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W (z-1 is "north")
 const CHUNK_X = 15, CHUNK_Z = 17;               // chunk size in cells (3 x 2 chunks for the 45 x 33 map)
@@ -125,6 +126,7 @@ export class World {
     this.buildDressing(rng, open);
     this.buildSigns();
     this.finishBatches();
+    this.doors = new Doors(game, this); this.doors.init(); // doors in doorways (src/world/doors.js)
 
     // ---- lighting ----
     this.hemi = new THREE.HemisphereLight(0x5a6a66, 0x1a140c, 0.05);
@@ -743,6 +745,7 @@ export class World {
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (this.lampSys) { this.lampSys.refPos = null; this.lampSys.update(dt); }
     this.scares?.update(dt);
+    this.doors?.update(dt);
     // fuse bob + spin, glow follows
     const gp = this.pickupGlow.geometry.attributes.position;
     for (let i = 0; i < this.fuses.length; i++) {
