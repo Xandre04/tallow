@@ -239,8 +239,8 @@ export class UI {
   onKey(code) {
     const g = this.game;
     if (g.state === 'note') {
-      if (code === 'KeyE' || code === 'Enter' || code === 'Space') this.closeNote();
-      else if (code === 'Escape') this.closeNote(true);
+      if (g.input?.matches(code, 'interact') || code === 'Enter' || code === 'Space') this.closeNote();
+      else if (code === 'Escape' || g.input?.matches(code, 'pause')) this.closeNote(true);
       return;
     }
     if (code === 'Escape' && (this.current === 'settings' || this.current === 'howto')) this.back();
@@ -293,7 +293,7 @@ export class UI {
     this.hideNote();
     g.input?.endFrame?.(); // drop key presses made while reading (the closing E must not re-interact)
     if (g.state === 'note') g.setState('playing');
-    if (toPause || (g.input && !g.input.locked && !g.debugMode)) g.pause();
+    if (toPause || (g.input && !g.input.locked && !g.input.lockFree && !g.debugMode)) g.pause();
   }
 
   // ---------- HUD ----------
@@ -304,7 +304,7 @@ export class UI {
     if (text) {
       const m = /^\s*\[(.+?)\]\s*(.*)$/.exec(text);
       el.replaceChildren();
-      const key = document.createElement('span'); key.className = 'key'; key.textContent = m ? m[1] : 'E';
+      const key = document.createElement('span'); key.className = 'key'; key.textContent = m ? m[1] : (this.game.input?.promptLabel?.('interact') || 'E');
       el.append(key, document.createTextNode(' ' + (m ? m[2] : text)));
       el.classList.add('on');
     } else el.classList.remove('on');

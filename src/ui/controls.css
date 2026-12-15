@@ -1,0 +1,54 @@
+/* Controls: rebinding panel, gamepad focus, touch controls. Loaded by src/ui/controls.js. */
+.tallow-ui { touch-action: manipulation; }
+.tallow-ui .controls-panel { max-width: 560px; margin: clamp(14px, 3vh, 26px) auto 0; text-align: left; }
+.tallow-ui .controls-panel h3 { text-align: center; }
+.tallow-ui .bind-help { font: italic 13px var(--serif); color: var(--faint); text-align: center; margin-bottom: 10px; }
+.tallow-ui .bind-list { display: grid; gap: 4px; }
+.tallow-ui .bind-row { display: grid; grid-template-columns: 1fr 6.5em 6.5em 5.5em; align-items: center; gap: 8px; padding: 1px 4px; transition: background .6s; }
+.tallow-ui .bind-row.swapped { background: rgba(226, 201, 138, .1); }
+.tallow-ui .bind-label { color: var(--dim); font-size: clamp(13px, 1.9vh, 16px); }
+.tallow-ui .bind-pad { font: 12px var(--mono); color: var(--faint); text-align: right; }
+.tallow-ui .bind-key {
+  pointer-events: auto; cursor: pointer; font: 13px var(--mono); color: var(--ink); padding: 5px 4px;
+  background: rgba(255, 255, 255, .03); border: 1px solid rgba(216, 210, 192, .16); min-height: 28px;
+}
+.tallow-ui .bind-key:hover, .tallow-ui .bind-key:focus-visible, .tallow-ui .bind-key.pad-focus { border-color: rgba(226, 201, 138, .55); outline: none; color: #f1e7c8; }
+.tallow-ui .bind-key.empty { color: var(--faint); }
+.tallow-ui .bind-key.listening { color: #1a160e; background: #d9c99c; border-color: #d9c99c; animation: tallow-breathe 1s infinite; }
+.tallow-ui .bind-key.conflict { border-color: #b2402c; color: #e6927f; }
+.tallow-ui .bind-msg { min-height: 1.4em; margin-top: 8px; font: italic 13px var(--serif); color: var(--wax); text-align: center; opacity: 0; transition: opacity .3s; }
+.tallow-ui .bind-msg.on { opacity: 1; }
+.tallow-ui .controls-panel .btn.small { display: block; margin: 6px auto 0; min-width: 0; font-size: 13px; padding: .6em 1.2em; }
+/* gamepad focus mirrors hover */
+.tallow-ui .btn.pad-focus:focus { color: #f1e7c8; border-color: rgba(226, 201, 138, .28); background: linear-gradient(90deg, transparent, rgba(226, 201, 138, .08), transparent); letter-spacing: .24em; outline: none; }
+.tallow-ui .settings .pad-focus:focus { outline: 1px solid rgba(226, 201, 138, .7); outline-offset: 3px; }
+
+/* ---------- touch ---------- */
+.touch-layer { position: fixed; inset: 0; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch-layer.on { display: block; }
+.touch-layer .tz { position: absolute; top: 0; bottom: 0; }
+.touch-layer .tz-left { left: 0; width: 45%; }
+.touch-layer .tz-right { right: 0; width: 55%; }
+.touch-layer .t-stick {
+  position: absolute; left: 0; top: 0; width: 112px; height: 112px; border-radius: 50%; pointer-events: none;
+  border: 1px solid rgba(216, 210, 192, .25); background: rgba(0, 0, 0, .18); opacity: 0; transition: opacity .15s;
+}
+.touch-layer .t-stick.on { opacity: 1; }
+.touch-layer .t-knob { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(216, 210, 192, .3); }
+.touch-layer .t-buttons {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(2, 64px); gap: 12px; direction: rtl; pointer-events: none;
+}
+.touch-layer .t-btn {
+  pointer-events: auto; direction: ltr; width: 64px; height: 64px; border-radius: 50%; touch-action: none;
+  font: 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .1em; text-transform: uppercase;
+  color: rgba(216, 210, 192, .75); background: rgba(10, 9, 7, .35); border: 1px solid rgba(216, 210, 192, .28);
+}
+.touch-layer .t-btn.held { background: rgba(226, 201, 138, .3); color: #fff; }
+.touch-layer .t-interact { width: 76px; height: 76px; }
+.touch-layer .t-interact.ready { border-color: rgba(226, 201, 138, .9); color: #f1e7c8; box-shadow: 0 0 14px rgba(255, 190, 90, .35); }
+.touch-layer .t-pause { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 14px; }
+body.touch-mode .tallow-ui .btn { padding: .9em 1.8em; }
+body.touch-mode .tallow-ui .bind-key { min-height: 36px; }
+body.touch-mode .tallow-ui select { min-height: 34px; }
+body.touch-mode .tallow-ui #hud-crosshair { opacity: .6; }
