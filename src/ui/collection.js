@@ -6,8 +6,8 @@ import { load, save, el, ensureCss, addScreen, addNavButton } from './meta-commo
 const KEY = 'tallow.notesFound.v1';
 
 export function allNotes() {
-  const list = NOTES_MOD.NOTES || NOTES_MOD.default || [];
-  return list.map((n, i) => ({ ...n, key: String(n.id ?? i), index: i }));
+  const list = NOTES_MOD.ALL_NOTES || NOTES_MOD.NOTES || [];
+  return list.map((n, i) => ({ ...n, body: n.body ?? n.text, key: String(n.id ?? i), index: i }));
 }
 
 export class Collection {

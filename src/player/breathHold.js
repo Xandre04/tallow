@@ -3,6 +3,8 @@
 // to check your hiding spot (see ../enemy/hiddenSense.js). Run out of stamina and you gasp: a loud 'noise' right at the
 // spot that can give you away. Sets `player.breathHeld`; emits 'breathHold' {held} and 'gasp' {x, z}.
 export const HOLD_KEYS = ['Space', 'ShiftLeft', 'ShiftRight'];
+import { registerAction } from '../core/actions.js';
+registerAction('holdBreath', 'Hold breath (hidden)', ['Space'], { pad: [7], touch: true, touchLabel: 'Breath' });
 export const HOLD_SECONDS = 5;          // a full lung lasts this long
 const PLAYER_REGEN = 1 / 7;             // player.js regenerates at rest; cancelled while holding
 export const GASP_RADIUS = 12;
@@ -18,7 +20,7 @@ export class BreathHold {
     const g = this.game, p = g.player, input = g.input;
     const spot = p.isHidden ? p.hiddenIn : null;
     const can = !!spot && spot.kind !== 'vent';
-    const want = can && HOLD_KEYS.some(k => input.isDown(k));
+    const want = can && (input.actionDown?.('holdBreath') || HOLD_KEYS.some(k => input.isDown(k)));
     let held = want && !p.exhausted && p.stamina > 0;
     if (held) {
       this.heldFor += dt;

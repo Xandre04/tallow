@@ -116,6 +116,7 @@ export const STORY_NOTES = [
 ];
 
 /** Every story note, map notes first: [{ id, title, text }]. For a notes collection screen keyed by id. */
-export const ALL_NOTES = [...NOTES, ...STORY_NOTES].map((n) => ({ id: n.id, title: n.title, text: n.body }));
+export const ALL_NOTES = [...NOTES.filter((n) => !n.key), ...STORY_NOTES].map(  // puzzle notes (with a `key`) are not collectibles
+  (n) => ({ id: n.id, title: n.title, text: n.body }));
 /** Note record by stable id, or null. */
 export function getNoteById(id) { return ALL_NOTES.find((n) => n.id === id) || null; }

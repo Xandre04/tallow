@@ -9,6 +9,13 @@ import { ItemPickups, itemResources, makeLanternMesh, CANDLES_PER_PICKUP } from 
 import { registerItemSfx } from '../audio/item-sfx.js';
 import { ItemsHud } from '../ui/items-hud.js';
 import { glowTexture } from '../world/textures.js';
+import { registerAction, getKeys } from '../core/actions.js';
+
+// Item actions go through the rebindable action map (src/core/actions.js): keyboard, gamepad and touch.
+registerAction('throw', 'Throw bottle', ['KeyG'], { pad: [4], touch: true, touchLabel: 'Throw' });
+registerAction('candle', 'Light candle', ['KeyV'], { pad: [13], touch: true, touchLabel: 'Candle' });
+registerAction('lantern', 'Raise lantern', ['KeyQ'], { pad: [14], touch: true, touchLabel: 'Lantern' });
+registerAction('wind', 'Wind lantern (hold)', ['KeyR'], { pad: [15], touch: true, touchLabel: 'Wind' });
 
 /** Every item key, by action. KeyboardEvent.code values, or 'Mouse<button>'. Rebinding can rewrite these arrays. */
 export const ITEM_KEYS = {
@@ -57,13 +64,20 @@ export class Items {
 
   /** Short label of an action's first key, for prompts and the HUD. */
   keyLabel(action) {
-    const c = (this.keys[action] || [])[0] || '?';
+    const c = getKeys(action)?.[0] || (this.keys[action] || [])[0] || '?';
     return KEY_NAMES[c] || c.replace(/^Key|^Digit/, '');
   }
-  pressed(action) { const ks = this.keys[action] || []; for (let i = 0; i < ks.length; i++) if (this.game.input.wasPressed(ks[i])) return true; return false; }
+  // the action map first (rebindable keys, pad, touch), then the fixed mouse buttons in ITEM_KEYS
+  pressed(action) {
+    const input = this.game.input;
+    if (input.actionPressed?.(action)) return true;
+    const ks = this.keys[action] || []; for (let i = 0; i < ks.length; i++) if (ks[i].startsWith('Mouse') && input.wasPressed(ks[i])) return true; return false;
+  }
   held(action) {
-    const ks = this.keys[action] || [], input = this.game.input;
-    for (let i = 0; i < ks.length; i++) if (input.isDown(ks[i]) || (ks[i].startsWith('Mouse') && input.mouseHeld?.has(ks[i]))) return true;
+    const input = this.game.input;
+    if (input.actionDown?.(action)) return true;
+    const ks = this.keys[action] || [];
+    for (let i = 0; i < ks.length; i++) if (ks[i].startsWith('Mouse') && input.mouseHeld?.has(ks[i])) return true;
     return false;
   }
 

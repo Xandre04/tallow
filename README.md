@@ -56,6 +56,7 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 | V | Light a candle on the floor in front of you (carry up to 4): a weak light for ~90 s |
 | Q | Raise / lower the wind-up lantern (raising it puts the flashlight away; F does the reverse) |
 | R (hold) | Wind the lantern: ~4.5 s to a full wind, ~40 s of light, no batteries. The ratchet is loud |
+| Space (hold, while hidden) | Hold your breath |
 | Esc | Pause |
 
 All keys can be rebound in Settings > Controls (click a key, press the new one; Reset to defaults restores them).
@@ -81,6 +82,23 @@ on-screen Run / Crouch / Light / Use buttons and a pause button.
 
 Settings (main menu or pause): mouse sensitivity, volume, graphics quality (low / medium / high), invert Y, FPS counter.
 Use **Low** on weaker laptops: it turns off shadows and post-processing and lowers the resolution.
+
+## What's in the level
+
+- **Doors** open and close with E (tap = fast and loud, hold = slow and quiet). The Tallow Man hears them, opens them on
+  patrol and smashes them down when it is chasing you.
+- **Hiding**: lockers, under tables (light off) and wall vents that crawl through to another room. Hold **Space** while
+  hidden to hold your breath; run out and you gasp.
+- **Puzzles**: a valve sequence in the boiler room (the order is chalked on a tunnel wall) and a keypad cage whose code is
+  in a note. Fuse and battery spots change every run.
+- **Wax presses** save your progress (3 uses per run); after death you can return to the last press.
+- **Second ending**: free the three workers sealed in wax (hold your light on them, then break them) before you leave.
+- **Second form**: after the third fuse the Tallow Man changes and gets faster. It leaves wax trails and softens under
+  hot lamps.
+- **Atmosphere**: a sanity meter that distorts the picture and sound in the dark, lamps that die as the night goes on,
+  dynamic music that rises as it gets close, whispers, drips, steam and dust in the beam.
+- **Extras**: an intro (skippable, can be turned off), difficulty levels (Easy to Nightmare), run timer and best times,
+  12 achievements, a notes collection (13 notes), sound captions, camera shake and music volume sliders.
 
 ## Architecture
 

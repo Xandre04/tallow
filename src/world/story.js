@@ -82,7 +82,7 @@ export class Story {
     game.progress.workersFreed = 0;
     game.progress.totalWorkers = EFFIGIES.length;
     game.progress.ending = null;
-    game.progress.totalNotes = NOTES.length + STORY_NOTES.length;
+    game.progress.totalNotes = NOTES.filter((n) => !n.key).length + STORY_NOTES.length;
 
     this.buildEffigies();
     for (const [kind, cell, wall] of PROPS) this.placeProp(kind, cell, wall);

@@ -144,8 +144,10 @@ export class Sanity {
       const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.35;
       const depth = ctx.createGain(); depth.gain.value = 0;
       lfo.connect(depth); depth.connect(dl.delayTime); lfo.start();
-      a.gameBus.disconnect();
-      a.gameBus.connect(lp); lp.connect(dl); dl.connect(a.master);
+      // the breath-hold muffle (src/audio/breathing.js) may already sit between gameBus and master: chain after it
+      const src = a.breathing?.muffle || a.gameBus;
+      src.disconnect();
+      src.connect(lp); lp.connect(dl); dl.connect(a.master);
       // tinnitus ring (bypasses the low-pass)
       const ring = ctx.createGain(); ring.gain.value = 0; ring.connect(a.master);
       const o1 = ctx.createOscillator(); o1.frequency.value = 3520; o1.connect(ring); o1.start();
