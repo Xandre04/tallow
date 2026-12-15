@@ -22,6 +22,11 @@ export function installDebug(game) {
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
+    freeWorkers(n = 3) { return game.story?.debugFree(n); },
+    story() { return game.story?.debugInfo(); },
+    playIntro() { game.intro?.play(); },
+    skipIntro() { game.intro?.finish(true); },
+    whisper(near = true) { return game.whispers?.debugWhisper(near); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

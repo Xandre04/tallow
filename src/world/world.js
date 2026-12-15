@@ -546,7 +546,7 @@ export class World {
       const m = new THREE.Mesh(noteGeo, noteMat); m.position.set(w.x, 0.012, w.z); m.rotation.y = rng() * 6; m.receiveShadow = true; this.root.add(m);
       candleCluster(add, w.x + 0.45, w.z + 0.3, 3, rng, this.flames, 0.7);
       const n = NOTES[id] || NOTES[NOTES.length - 1];
-      const it = { kind: 'note', id, prompt: 'Read note', position: new THREE.Vector3(w.x, 0.05, w.z), active: true, mesh: m, title: n.title, body: n.body };
+      const it = { kind: 'note', id, prompt: 'Read note', position: new THREE.Vector3(w.x, 0.05, w.z), active: true, mesh: m, title: n.title, body: n.body, noteId: n.id };
       it.interact = () => this.readNote(it);
       this.notes.push(it); this.interactables.push(it);
     });
@@ -650,7 +650,7 @@ export class World {
     it.active = false; it.mesh.visible = false;
     game.progress.notesRead++;
     game.ui?.showNote?.(it.title, it.body);
-    game.events.emit('pickup', { kind: 'note', id: it.id, x: it.position.x, z: it.position.z });
+    game.events.emit('pickup', { kind: 'note', id: it.id, noteId: it.noteId, x: it.position.x, z: it.position.z });
   }
 
   updateFusePanel() {
