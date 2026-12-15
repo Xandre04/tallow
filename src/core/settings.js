@@ -2,6 +2,7 @@
 const KEY = 'tallow.settings.v1';
 export const DEFAULT_SETTINGS = { sensitivity: 1.0, volume: 0.8, quality: 'medium', invertY: false, showFps: false };
 DEFAULT_SETTINGS.playIntro = true;
+DEFAULT_SETTINGS.cameraShake = 1.0;
 // Controls (feat/controls): gamepad look, touch controls, key bindings (null = defaults, else {actionId: [codes]}).
 Object.assign(DEFAULT_SETTINGS, { padSensitivity: 1.0, padInvertY: false, touchControls: 'auto', bindings: null });
 export class Settings {

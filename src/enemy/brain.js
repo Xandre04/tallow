@@ -2,6 +2,7 @@
 // plus grid navigation. Pure logic (no three.js) so it can be unit-tested in node.
 // It operates on `pos` (any {x, z} object, in the game the enemy's THREE.Vector3) and on the game context
 // fields: grid, player, events, lose(), state.
+import { canReach, sniffChance, sniffTime, sawEntry, hearsBreathing, gaspGivesAway, exposeHidden } from './hiddenSense.js';
 
 export const SPEEDS = { patrol: 1.6, investigate: 2.4, chase: 4.1, search: 2.0 };
 export const RADIUS = 0.4;               // own collision radius
@@ -105,6 +106,7 @@ export class Brain {
     const r = radius * (los ? 1 : 0.5);
     if (d > r || r <= 0) return;
     const p = this.game.player;
+    if (source === 'gasp' && gaspGivesAway(p, d, r)) { exposeHidden(this, p.hiddenIn); return; }
     const playerBased = p && !p.isHidden && Math.hypot(p.position.x - x, p.position.z - z) < 2.5 && source !== 'world';
     const cool = this.cooldown > 0 ? 0.4 : 1;
     const amt = (0.1 + 0.25 * (1 - d / r)) * cool;
@@ -123,10 +125,10 @@ export class Brain {
   }
 
   onHide({ hidden, locker }) {
-    if (!hidden || !locker) return;
+    if (!hidden || !canReach(locker)) return;
     if (this.state === 'chase' && this.t - this.lastChaseLosT <= 1.0) {
       this.lockerKill = locker; this.lockerKillT = 0;
-    }
+    } else if (sawEntry(this, locker)) exposeHidden(this, locker);
   }
 
   noteDetect(x, z) {
@@ -206,6 +208,7 @@ export class Brain {
     if (s.detected) this.noteDetect(p.position.x, p.position.z);
     this.awareness = clamp(this.awareness + s.gain, 0, 1);
     if (this.state === 'chase' && this.los && p && !p.isHidden) this.lastChaseLosT = this.t;
+    if (hearsBreathing(this, p, dt)) exposeHidden(this, p.hiddenIn);
 
     // Decay without stimuli
     if (!s.detected && s.gain === 0) {
@@ -319,7 +322,7 @@ export class Brain {
     } else if (this.state === 'investigate') {
       if (this.lookTime <= 0) { this.lookTime = 3 + this.rng() * 2; this.lookStartT = this.t; }
     } else if (this.state === 'search') {
-      this.lookTime = this.searchPoint?.locker ? 3.2 : 0.8 + this.rng() * 1.4;
+      this.lookTime = this.searchPoint?.locker ? sniffTime(this, this.game.player) : 0.8 + this.rng() * 1.4;
     } else if (this.state === 'chase' && !this.lockerKill) {
       // reached last known position: the transition to search happens in update once detection lapses
     }
@@ -361,10 +364,10 @@ export class Brain {
   pickSearchPoint() {
     const p = this.game.player;
     // The heartbeat moment: if the player hides near where it lost them, it may come and sniff the locker.
-    if (!this.lockerSniffed && p?.isHidden && p.hiddenIn) {
+    if (!this.lockerSniffed && p?.isHidden && canReach(p.hiddenIn)) {
       this.lockerSniffed = true;
       const L = p.hiddenIn;
-      if (Math.hypot(L.position.x - this.lastKnown.x, L.position.z - this.lastKnown.z) < 12 && this.rng() < 0.7) {
+      if (Math.hypot(L.position.x - this.lastKnown.x, L.position.z - this.lastKnown.z) < 12 && this.rng() < sniffChance(p)) {
         const fx = L.position.x + L.facing.x * 1.35, fz = L.position.z + L.facing.z * 1.35;
         this.searchPoint = { x: fx, z: fz, locker: L };
         return;

@@ -1,6 +1,7 @@
 // First-person player: movement, collision, stamina, crouch, flashlight + battery, noise, interaction, lockers.
 import * as THREE from 'three';
 import { QUALITY } from '../core/settings.js';
+import { CameraFx } from './cameraFx.js';
 
 const WALK = 2.6, SPRINT = 5.0, CROUCH = 1.3;
 const RADIUS = 0.35, EYE = 1.65, EYE_CROUCH = 1.0;
@@ -31,6 +32,8 @@ export class Player {
     this.hideCooldown = 0;
     this.deathTime = 0;
     this.shake = 0;
+    this.camFx = new CameraFx(this); // breathing sway + fear tremor, scaled by settings.cameraShake
+    this.breathHeld = false; this.crawlSpeed = 0; this.hiding = null; // set by world/hideSpots.js
   }
 
   async init() {
@@ -140,6 +143,7 @@ export class Player {
       if (this.battery <= 0) { this.flashlightOn = false; g.events.emit('flashlightEmpty', {}); g.events.emit('flashlight', { on: false }); g.events.emit('message', { text: 'The flashlight is dead. Find batteries.', duration: 4 }); }
     }
 
+    this.hiding?.update(dt); // breath holding, vent crawling (world/hideSpots.js)
     this.updateCamera(dt);
 
     // --- interaction ---
@@ -169,16 +173,17 @@ export class Player {
   }
 
   updateCamera(dt, noBob = false) {
-    const target = this.isHidden ? EYE - 0.05 : this.isCrouching ? EYE_CROUCH : EYE;
+    const target = this.isHidden ? (this.hiddenIn?.eyeHeight ?? EYE - 0.05) : this.isCrouching ? EYE_CROUCH : EYE;
+    const fx = this.camFx.update(dt, noBob);
     if (!noBob) this.eyeHeight += (target - this.eyeHeight) * (1 - Math.exp(-10 * dt));
-    const bobAmt = noBob || this.isHidden ? 0 : Math.min(this.speed / SPRINT, 1) * (this.isSprinting ? 0.06 : 0.035);
+    const bobAmt = noBob || this.isHidden ? 0 : Math.min(this.speed / SPRINT, 1) * (this.isSprinting ? 0.06 : 0.035) * fx.scale;
     const by = Math.abs(Math.sin(this.bob)) * bobAmt, bx = Math.cos(this.bob) * bobAmt * 0.5;
     const cam = this.game.camera;
-    cam.position.set(this.position.x + bx * Math.cos(this.yaw), this.eyeHeight + by, this.position.z - bx * Math.sin(this.yaw));
+    cam.position.set(this.position.x + bx * Math.cos(this.yaw), this.eyeHeight + by + fx.y, this.position.z - bx * Math.sin(this.yaw));
     // camera shake (scares)
     let sp = 0, sy = 0;
-    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const a = this.shake * 0.03; sp = (Math.random() - 0.5) * a; sy = (Math.random() - 0.5) * a; }
-    _e.set(this.pitch + sp, this.yaw + sy, 0, 'YXZ');
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const a = this.shake * 0.03 * fx.scale; sp = (Math.random() - 0.5) * a; sy = (Math.random() - 0.5) * a; }
+    _e.set(this.pitch + sp + fx.pitch, this.yaw + sy + fx.yaw, fx.roll, 'YXZ');
     cam.quaternion.setFromEuler(_e);
     this.eye.copy(cam.position);
     this.forward.set(0, 0, -1).applyQuaternion(cam.quaternion);

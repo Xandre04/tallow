@@ -23,6 +23,9 @@ export function installDebug(game) {
     level: game.level?.debug, // fuse layout, puzzles, wax press: see Level.makeDebug() in src/world/level.js
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
+    hide(kind = 'locker', i = 0) { return game.world.hideSpots?.debugEnter(kind, i); }, // 'locker' | 'table' | 'vent'
+    hideInfo() { return game.world.hideSpots?.debugInfo(); },
+    holdBreath(on = true) { if (on) game.input.keys.add('Space'); else game.input.keys.delete('Space'); },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },

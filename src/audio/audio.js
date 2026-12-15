@@ -8,6 +8,7 @@
 //   enemy: enemyMix -> muffle (lowpass when no line of sight) -> HRTF panner -> gameBus (+ wet send)
 import { Synth, makeNoiseBuffers, makeImpulse, makeDriveCurve } from './synth.js';
 import { SFX } from './sfx.js';
+import { Breathing } from './breathing.js';
 
 const VOICE_CAP = 24;
 const R = Math.random;
@@ -55,7 +56,7 @@ export class AudioSystem {
     on('flashlightEmpty', () => this.playSfx('flashlightDying'));
     on('pickup', (p) => { if (SFX[p.kind]) this.playSfx(p.kind); });
     on('fusesComplete', () => this.playSfx('fusesComplete', this.getLiftPos()));
-    on('hide', (p) => this.playSfx(p.hidden ? 'lockerClose' : 'lockerOpen'));
+    on('hide', (p) => { if (!p.locker?.kind) this.playSfx(p.hidden ? 'lockerClose' : 'lockerOpen'); }); // tables/vents: breathing.js
     on('scare', (p) => this.onScare(p));
     on('enemySpotted', () => this.playSfx('chase'));
     on('playerDied', () => this.playDeath());
@@ -100,6 +101,7 @@ export class AudioSystem {
     this.synth = new Synth(ctx, this.bufs, makeDriveCurve(5));
     this.buildGraph();
     if (opts.loops !== false) this.buildLoops();
+    if (opts.loops !== false) this.breathing = new Breathing(this); // procedural breathing, breath-hold muffle, hiding sfx
     this.applyVolume();
     this.lastState = null;
     this.ready = true;
@@ -503,6 +505,7 @@ export class AudioSystem {
   updatePlayer(dt, now, active) {
     const L = this.loops, game = this.game, pl = game.player;
     if (!pl || !active) return;
+    this.breathing?.update(dt, now);
     const en = game.enemy;
     const dist = this.enemyDist ?? 99;
     const enemyOn = en && en.enabled !== false;
@@ -518,7 +521,7 @@ export class AudioSystem {
     if (held) I = 0;
     L.tremDepth.gain.setTargetAtTime(held ? 0.55 : 0, now, 0.3);
     if (this.nextBreath < now - 1) this.nextBreath = now;
-    if ((I > 0.05 || held) && now >= this.nextBreath - 0.05) {
+    if (!this.breathing && (I > 0.05 || held) && now >= this.nextBreath - 0.05) {
       const t = Math.max(this.nextBreath, now + 0.01);
       const period = held ? rr(3.4, 4.6) : 3.0 - 1.95 * I;
       const amp = held ? 0.07 : 0.07 + 0.25 * I;
