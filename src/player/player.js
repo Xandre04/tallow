@@ -138,7 +138,7 @@ export class Player {
 
     // --- flashlight battery ---
     if (this.flashlightOn) {
-      this.battery = Math.max(0, this.battery - BATTERY_DRAIN * dt);
+      this.battery = Math.max(0, this.battery - BATTERY_DRAIN * (g.difficulty?.battery ?? 1) * dt);
       if (this.battery <= 0) { this.flashlightOn = false; g.events.emit('flashlightEmpty', {}); g.events.emit('flashlight', { on: false }); g.events.emit('message', { text: 'The flashlight is dead. Find batteries.', duration: 4 }); }
     }
 

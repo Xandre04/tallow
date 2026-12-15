@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { Brain } from './brain.js';
 import { TallowModel, loadTallowAssets } from './model.js';
+import { patchTallowMaterial, MeltFX } from './melt.js';
+import { EnemyPhase } from './phase.js';
+import { WaxTrails } from './trails.js';
 
 const DEATH_DIST = 1.75; // root distance; the hunched pose puts its face ~0.7 m from the camera
 
@@ -41,6 +44,11 @@ export class Enemy {
     this.brain.yaw = Math.random() * Math.PI * 2;
     this.brain.attach(g.events, () => this.enabled && g.state === 'playing');
     g.events.on('playerDied', () => this.onPlayerDied());
+    // melt shader (lamp heat), second form after the 3rd fuse, wax trails
+    this.meltU = patchTallowMaterial(this.model.material, this.model.body, this.model.head);
+    this.melt = new MeltFX(g, this.meltU);
+    this.phase = new EnemyPhase(g, this, this.meltU);
+    this.trails = new WaxTrails(g);
     this.syncMesh();
     this.model.update(0, this._anim);
   }
@@ -58,12 +66,21 @@ export class Enemy {
 
   update(dt) {
     if (!this.brain) return;
-    if (!this.enabled || this.dying) { this.updateDistance(); this.syncMesh(); return; }
-    this.brain.update(dt);
-    this.updateDistance();
+    if (!this.enabled || this.dying) { this.updateDistance(); this.syncMesh(); this.trails.update(dt, this.position, this.yaw, 0, false); return; }
+    const ph = this.phase;
+    ph.update(dt);
+    ph.applyMods(this.brain.mods);
     const b = this.brain, a = this._anim;
-    a.speed = b.speed; a.sniff = b.anim.sniff; a.armsUp = b.anim.armsUp; a.alert = b.anim.alert; a.reach = b.anim.lockerReach; a.death = 0;
+    if (ph.busy) { b.speed = 0; ph.fillAnim(a); } // transforming: it stands and roars
+    else {
+      this.brain.update(dt);
+      a.speed = b.speed; a.sniff = b.anim.sniff; a.armsUp = b.anim.armsUp; a.alert = b.anim.alert; a.reach = b.anim.lockerReach; a.death = 0;
+    }
+    this.updateDistance();
     this.model.update(dt, a);
+    ph.animate();
+    this.melt.update(dt, this.position);
+    this.trails.update(dt, this.position, b.yaw, b.speed, true);
     this.syncMesh();
   }
 
@@ -96,6 +113,7 @@ export class Enemy {
     const a = this._anim;
     a.speed = 0; a.sniff = false; a.armsUp = 1; a.alert = 1; a.reach = false; a.death = 1;
     this.model.update(dt, a);
+    this.phase?.animate();
     this.updateDistance();
     this.syncMesh();
     // While the camera is still falling to the floor, it comes down with you: keep the face in view.
@@ -108,6 +126,8 @@ export class Enemy {
     if (!this.brain) return { state: 'patrol', awareness: 0, x: this.position.x, z: this.position.z, target: null };
     const i = this.brain.getDebugInfo();
     i.enabled = this.enabled; i.distanceToPlayer = +this.distanceToPlayer.toFixed(2);
+    i.phase = this.phase?.phase ?? 1; i.phaseBlend = +(this.phase?.blend ?? 0).toFixed(2); i.transforming = !!this.phase?.busy;
+    i.melt = +(this.melt?.heat ?? 0).toFixed(2); i.mods = { ...this.brain.mods }; i.trails = this.trails?.info();
     return i;
   }
 }

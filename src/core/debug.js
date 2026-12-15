@@ -21,6 +21,9 @@ export function installDebug(game) {
     scare(kind) { game.world.scares?.debugFire(kind); },
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
+    setDifficulty(id) { game.settings.set('difficulty', id); return { ...game.difficulty }; },
+    enemyPhase(instant = true) { game.enemy.phase?.trigger(instant); return game.enemy.phase?.phase; },
+    enemyInfo() { const e = game.enemy; return { phase: e.phase?.phase, blend: e.phase?.blend, busy: e.phase?.busy, melt: e.melt?.heat, mods: { ...e.brain.mods }, trails: e.trails?.info(), floor: game.world.getFloorType(e.position.x, e.position.z) }; },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     info() {
       return {

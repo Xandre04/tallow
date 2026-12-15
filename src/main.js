@@ -11,6 +11,7 @@ import { AudioSystem } from './audio/audio.js';
 import { PostFX } from './render/post.js';
 import { UI } from './ui/ui.js';
 import { installDebug } from './core/debug.js';
+import { installDifficulty } from './core/difficulty.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -96,6 +97,7 @@ async function boot() {
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  installDifficulty(game);
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.

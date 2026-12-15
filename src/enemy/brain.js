@@ -15,6 +15,7 @@ const SEARCH_TIME = 12, SEARCH_RADIUS = 10;
 const COOLDOWN = 14;                     // after a chase: reduced awareness gain for this long
 const REPLAN = 0.33;                     // min seconds between A* calls (~3/s)
 const STUCK_TIME = 2;
+const CHASE_CAP = 4.6;                   // difficulty/phase never push the chase past this (player sprint is 5.0): always escapable
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -61,6 +62,8 @@ export class Brain {
     this.killed = false; this.killCd = 0;
     // animation hints
     this.anim = { sniff: false, armsUp: 0, alert: 0, lockerReach: false };
+    // multipliers set by the enemy each frame (difficulty x monster phase); all 1 = original tuning
+    this.mods = { hearing: 1, speed: 1, search: 1, light: 1 };
   }
 
   get playTime() { return this.t; }
@@ -84,7 +87,7 @@ export class Brain {
       this.awareness = 1;
       this.emit('enemySpotted', {});
     } else if (s === 'search') {
-      this.searchT = SEARCH_TIME; this.searchPoint = null; this.lockerSniffed = false;
+      this.searchT = SEARCH_TIME * this.mods.search; this.searchPoint = null; this.lockerSniffed = false;
       this.awareness = Math.min(this.awareness, 0.5);
       if (prev === 'chase') { this.cooldown = COOLDOWN; this.lastChaseEndT = this.t; }
     } else if (s === 'investigate') {
@@ -102,7 +105,7 @@ export class Brain {
     if (this.grace > 0 || this.killed) return;
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
     const los = this.grid.hasLineOfSight(this.pos.x, this.pos.z, x, z);
-    const r = radius * (los ? 1 : 0.5);
+    const r = radius * (los ? 1 : 0.5) * this.mods.hearing;
     if (d > r || r <= 0) return;
     const p = this.game.player;
     const playerBased = p && !p.isHidden && Math.hypot(p.position.x - x, p.position.z - z) < 2.5 && source !== 'world';
@@ -150,17 +153,17 @@ export class Brain {
       const c = (ex * p.forward.x + ey * p.forward.y + ez * p.forward.z) / len;
       if (c > BEAM_COS) {
         inBeam = true; out.detected = true;
-        out.gain += (d < LIGHT_FACE ? 2.4 : 1.2 * (1 - (d - LIGHT_FACE) / (LIGHT_FAR - LIGHT_FACE)) + 0.3) * dt;
+        out.gain += (d < LIGHT_FACE ? 2.4 : 1.2 * (1 - (d - LIGHT_FACE) / (LIGHT_FAR - LIGHT_FACE)) + 0.3) * dt * this.mods.light;
       } else if (d < LIGHT_NEAR) {
-        out.detected = true; out.gain += 0.45 * dt;
+        out.detected = true; out.gain += 0.45 * dt * this.mods.light;
       }
     }
     this.beamTime = inBeam ? this.beamTime + dt : 0;
-    if (inBeam && d < LIGHT_FACE && this.beamTime > 0.3 && this.cooldown <= 0) out.instant = true;
+    if (inBeam && d < LIGHT_FACE && this.beamTime > 0.3 / this.mods.light && this.cooldown <= 0) out.instant = true;
     // Continuous hearing
     const n = p.noise || 0;
     if (n > 0.03) {
-      const r = n * HEAR_SCALE * (los ? 1 : 0.5);
+      const r = n * HEAR_SCALE * (los ? 1 : 0.5) * this.mods.hearing;
       if (d < r) { out.detected = true; out.gain += 0.3 * dt * (0.3 + 0.7 * (1 - d / r)); }
     }
     // While chasing, it keeps track of a player it is facing down in the open.
@@ -212,7 +215,7 @@ export class Brain {
         break;
     }
 
-    let goal = null, speed = SPEEDS[this.state], direct = false, arriveDist = 0.6;
+    let goal = null, speed = Math.min(SPEEDS[this.state] * this.mods.speed, CHASE_CAP), direct = false, arriveDist = 0.6;
     this.anim.sniff = false; this.anim.armsUp = 0;
     this.anim.alert = this.state === 'chase' ? 1 : this.state === 'investigate' || this.state === 'search' ? 0.5 : 0;
 
