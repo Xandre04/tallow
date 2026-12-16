@@ -1,0 +1,32 @@
+/* TALLOW — run flow UI: New run panel, death screen details, pause confirm. Loaded by flow.js. */
+.tallow-ui .flow-newrun .panel { width: min(560px, 92vw); }
+.tallow-ui .flow-newrun-body { max-height: 62vh; overflow-y: auto; }
+.tallow-ui .flow-diff-list { display: flex; flex-direction: column; gap: 6px; }
+.tallow-ui .btn.flow-diff {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; min-width: 0;
+  padding: .7em 1.1em; text-align: left; text-transform: none; letter-spacing: 0;
+  border: 1px solid rgba(216, 210, 192, .08); border-left: 2px solid #3b382f;
+}
+.tallow-ui .btn.flow-diff b { font: 400 clamp(15px, 2.1vh, 19px) var(--serif); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.tallow-ui .btn.flow-diff span { font: italic clamp(13px, 1.8vh, 15px)/1.4 var(--serif); color: var(--faint); letter-spacing: 0; text-shadow: none; }
+.tallow-ui .btn.flow-diff:hover, .tallow-ui .btn.flow-diff:focus-visible { letter-spacing: 0; }
+.tallow-ui .btn.flow-diff.sel { border-left-color: var(--wax); background: linear-gradient(90deg, rgba(226,201,138,.1), transparent 80%); }
+.tallow-ui .btn.flow-diff.sel b { color: #f0dfb0; text-shadow: 0 0 10px rgba(255,190,90,.35); }
+.tallow-ui .btn.flow-diff.sel span { color: var(--dim); }
+.tallow-ui .btn.flow-diff[data-diff="nightmare"].sel { border-left-color: #b5281c; }
+
+/* death screen */
+.tallow-ui .death .flow-cause { font-style: italic; color: #c9b9a4; }
+.tallow-ui .death .flow-where b { font-family: var(--serif); letter-spacing: .06em; }
+.tallow-ui .flow-tip { margin: 2.2vh auto 0; max-width: 34em; font: clamp(13px, 1.9vh, 16px)/1.5 var(--serif); color: var(--dim); }
+.tallow-ui .flow-tip-lbl { font: 11px var(--mono); letter-spacing: .25em; text-transform: uppercase; color: var(--wax); border: 1px solid rgba(226,201,138,.3); padding: 1px 6px; margin-right: .4em; }
+
+/* pause confirm */
+.tallow-ui .flow-confirm { display: none; margin-top: 1.4em; }
+.tallow-ui .flow-confirm.on { display: block; }
+.tallow-ui .flow-confirm-msg { margin: 0 auto; max-width: 22em; font: italic clamp(14px, 2vh, 17px)/1.5 var(--serif); color: #c9b9a4; }
+.tallow-ui .flow-confirm .buttons.row .btn { min-width: 8em; }
+@media (max-height: 480px) {
+  .tallow-ui .btn.flow-diff { padding: .4em .9em; gap: 2px; }
+  .tallow-ui .flow-tip { margin-top: 1vh; }
+}

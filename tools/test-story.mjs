@@ -27,6 +27,7 @@ try {
 
   // intro via the real Play button
   await page.click('#btn-play');
+  await page.click('#btn-run-start');
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => window.__game.state) === 'intro', 'Play starts the intro');
   await page.screenshot({ path: out + '-intro-card.png' });

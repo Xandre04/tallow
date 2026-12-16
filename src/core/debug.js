@@ -37,6 +37,10 @@ export function installDebug(game) {
     freeWorkers(n = 3) { return game.story?.debugFree(n); },
     story() { return game.story?.debugInfo(); },
     playIntro() { game.intro?.play(); },
+    // run flow: New run panel, death report, pause extras (src/ui/flow.js)
+    newRun(diff) { game.flow.newRun.open(); if (diff) game.flow.newRun.select(diff); return game.ui.current; },
+    deathReport() { return game.flow.death.last; },
+    pauseAsk(kind) { game.flow.pause.ask(kind); return game.flow.pause.pending; },
     skipIntro() { game.intro?.finish(true); },
     whisper(near = true) { return game.whispers?.debugWhisper(near); },
     // atmosphere (sanity / lamp decay / music / ambience)
