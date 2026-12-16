@@ -26,6 +26,7 @@ import { RunTimer } from './ui/timer.js';
 import { Collection } from './ui/collection.js';
 import { Achievements } from './ui/achievements.js';
 import { Captions } from './ui/captions.js';
+import { EvacPlans } from './world/evacPlans.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -116,6 +117,7 @@ async function boot() {
   await game.ui.init();
   game.controls = new ControlsUI(game); // rebinding panel, gamepad menus, touch controls
   game.story = new Story(game); await game.story.init();
+  game.evacPlans = new EvacPlans(game); game.evacPlans.init(); // framed fire-evacuation plans on a few walls
   game.whispers = new Whispers(game);
   game.intro = new Intro(game); game.intro.init();
   await game.items.init();

@@ -50,6 +50,10 @@ export function installDebug(game) {
     resetMeta() { game.achievements?.reset(); for (const k of ['tallow.best.v1', 'tallow.notesFound.v1']) localStorage.removeItem(k); },
     caption(text, opts) { game.events.emit('caption', { text, ...opts }); },
     findNote(key) { game.collection?.markFound(key); },
+    // evacuation plans: list, stand in front of one, open its large view
+    plans() { return game.evacPlans?.debugInfo(); },
+    planGoto(i = 0) { return !!game.evacPlans?.debugGoto(i); },
+    planOpen(i = 0) { const p = game.evacPlans?.plans[i]; if (p) game.evacPlans.open(p); return game.state; },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },
