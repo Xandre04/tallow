@@ -27,6 +27,7 @@ const FilmShader = {
     uFlashColor: { value: new THREE.Color(1, 1, 1) },
     uMad: { value: 0 },         // low sanity 0..1 (player/sanity.js): wobble, desaturation, aberration
     uGhost: { value: new THREE.Vector3() }, // false shape at the edge of view: xy uv, z alpha
+    uGamma: { value: 1.0 },     // Brightness setting (render/brightness.js): shadow lift around mid grey
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -39,6 +40,7 @@ const FilmShader = {
     uniform vec3 uFlashColor;
     uniform float uMad;
     uniform vec3 uGhost;
+    uniform float uGamma;
     varying vec2 vUv;
 
     float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -90,6 +92,7 @@ const FilmShader = {
 
       // brightness compensation so post on/off look equally bright
       col *= uGain;
+      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(uGamma)); // Brightness setting
 
       // animated film grain (mostly multiplicative, tiny additive so blacks shimmer)
       vec2 px = floor(vUv * uResolution / 1.5);

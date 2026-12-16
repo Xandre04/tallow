@@ -62,6 +62,11 @@ export function installDebug(game) {
     plans() { return game.evacPlans?.debugInfo(); },
     planGoto(i = 0) { return !!game.evacPlans?.debugGoto(i); },
     planOpen(i = 0) { const p = game.evacPlans?.plans[i]; if (p) game.evacPlans.open(p); return game.state; },
+    // settings tabs / brightness: settingsTab('video'), tabs() -> {current, tabs:{id:[keys]}}, brightness(v), calibrate()
+    settingsTab(id) { game.settingsTabs?.select(id); return game.settingsTabs?.current; },
+    tabs() { return game.settingsTabs?.info(); },
+    brightness(v) { if (v !== undefined) game.settings.set('brightness', v); return { value: game.settings.brightness, exposure: game.renderer.toneMappingExposure, gamma: game.post.u?.uGamma.value }; },
+    calibrate() { game.calibration?.open(game.ui.current === 'settings' ? 'settings' : 'menu'); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },
