@@ -36,6 +36,7 @@ export function installDebug(game) {
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },
     freeWorkers(n = 3) { return game.story?.debugFree(n); },
     story() { return game.story?.debugInfo(); },
+    souls() { return game.story?.debugSouls(); },   // wax soul figures: flame, slump, pooled light
     playIntro() { game.intro?.play(); },
     skipIntro() { game.intro?.finish(true); },
     whisper(near = true) { return game.whispers?.debugWhisper(near); },

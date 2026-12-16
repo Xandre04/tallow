@@ -11,10 +11,11 @@ None downloaded. Two file-based models were made for this project in Blender, by
 package (Blender is GPL; its output is ours):
 - `assets/models/locker.glb` (`blender/locker.py`)
 - `assets/models/tallow.glb`, the Tallow Man's sculpted body (`blender/tallow_man.py`)
+- `assets/models/soul.glb`, the trapped souls: candle-wax figures with a dripping wax spear (`blender/soul.py`)
 - three.js addons used for it: GLTFLoader, BufferGeometryUtils, SkeletonUtils (MIT, vendored with three.js).
 
 Everything else is generated at runtime by the game's own code:
-- Geometry: procedural three.js geometry (level, props, lift; the lockers and the Tallow Man only if their .glb fails to load).
+- Geometry: procedural three.js geometry (level, props, lift; the lockers, the Tallow Man and the souls only if their .glb fails to load).
 - Textures: drawn on HTML canvases at load time (`src/world/textures.js`).
 - Audio: synthesised with the Web Audio API (`src/audio/`).
 - Fonts: the system's own serif and monospace fonts.

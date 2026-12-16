@@ -6,10 +6,11 @@
 //         'pickup' {kind:'note', id, noteId, x, z} (through world.readNote), 'noise', 'message'
 //   game.progress.workersFreed / totalWorkers / ending
 import * as THREE from 'three';
-import { makeRng, mat, mergeInto, GeoBatch } from './util.js';
+import { makeRng, mat, GeoBatch } from './util.js';
 import { G, box, cylBetween, puddle } from './props.js';
 import * as TX from './textures.js';
 import { STORY_NOTES, NOTES } from './notes.js';
+import { loadSoulAsset, SoulFigure, SoulFlames, SoulLight, SLUMP_DONE } from './souls.js';
 
 const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const DIR_LIST = ['N', 'E', 'S', 'W'];
@@ -84,6 +85,7 @@ export class Story {
     game.progress.ending = null;
     game.progress.totalNotes = NOTES.filter((n) => !n.key).length + STORY_NOTES.length;
 
+    this.soulAsset = await loadSoulAsset();
     this.buildEffigies();
     for (const [kind, cell, wall] of PROPS) this.placeProp(kind, cell, wall);
     this.buildNotes();
@@ -386,28 +388,24 @@ export class Story {
   // ------------------------------------------------------------------ effigies
   buildEffigies() {
     const rng = this.rng;
-    const figGeo = this.figureGeometry();
-    const shell = this.shellGeometries(rng);
-    const shardGeo = this.shardGeometry(rng);
+    for (let k = 0; k < 220; k++) rng();   // the old shell/shard geometry drew these: keeps every later placement where it was
     const glowTex = TX.glowTexture();
+    this.soulFlames = new SoulFlames(EFFIGIES.length); this.root.add(this.soulFlames.points);
+    this.soulLight = new SoulLight(this.game, this.root);
     EFFIGIES.forEach((def, i) => {
       const c = this.resolveCell(def.cell, def.wall, true); if (!c) return;
       const f = this.frame(c, (rng() - 0.5) * 0.6);
       const g = new THREE.Group(); g.name = def.id;
       g.position.set(f.bx, 0, f.bz); g.rotation.y = f.ry;
-      const figMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 1 });
-      const figure = new THREE.Mesh(figGeo, figMat); figure.position.z = 0.5; figure.castShadow = true;
-      const shellMat = new THREE.MeshStandardMaterial({ color: 0xd9c696, roughness: 0.35, transparent: true, opacity: 0.8, depthWrite: false,
-        emissive: 0x6a4a1c, emissiveIntensity: 0.15, map: this.game.world.mats.wax.map });
-      const sh = new THREE.Mesh(shell[i % shell.length], shellMat); sh.position.z = 0.5; sh.castShadow = true; sh.renderOrder = 2;
-      const shards = new THREE.Mesh(shardGeo, this.game.world.mats.wax); shards.position.z = 0.5; shards.visible = false;
+      const fig = new SoulFigure(this.soulAsset, i, this.soulFlames);   // the wax figure itself (souls.js)
+      const figure = fig.group; figure.position.z = 0.5; figure.rotation.y = [0.12, -0.2, 0.25][i % 3];
       const soul = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       soul.position.set(0, 1.4, 0.55); soul.scale.setScalar(0.9); soul.visible = false;
-      g.add(figure, sh, shards, soul);
-      this.root.add(g);
+      g.add(figure, soul);
+      this.root.add(g); g.updateMatrixWorld(true); fig.update(0, 0, false);   // lit from the start (menu, intro)
       const center = this.local(f, 0, 1.2, 0.55);
       const e = {
-        id: def.id, name: def.name, index: i, group: g, figure, figMat, shell: sh, shellMat, shards, soul,
+        id: def.id, name: def.name, index: i, group: g, figure, fig, soul,
         x: center.x, z: center.z, pos: new THREE.Vector3(center.x, 1.2, center.z),
         heat: 0, soft: false, freed: false, freedT: 0, noiseT: 0, heating: false, pct: -1,
         collider: this.addCollider(center.x, center.z, 0.42),
@@ -420,57 +418,8 @@ export class Story {
       this.game.world.interactables.push(it);
       this.effigies.push(e);
       this.anchors.unshift({ x: center.x, y: 1.5, z: center.z, kind: 'effigy', effigy: e });
-      const p = this.local(f, 0, 0, 0.5); puddle(this.add, p.x, p.z, 0.75, rng);
+      for (let k = 0; k < 15; k++) rng();   // (was a puddle decal: the model has its own puddle now)
     });
-  }
-
-  figureGeometry() {
-    const cloth = [0.2, 0.18, 0.16], skin = [0.75, 0.66, 0.55], parts = [];
-    const P = (geo, m, c) => parts.push([geo, m, c]);
-    for (const s of [-1, 1]) P(G.cyl8, mat(s * 0.1, 0.43, 0, 0, 0, s * 0.03, 0.075, 0.86, 0.075), cloth);
-    P(G.box, mat(0, 1.12, 0.02, 0.18, 0, 0, 0.38, 0.56, 0.22), cloth);
-    P(G.sphere, mat(0, 1.53, 0.12, 0, 0, 0, 0.1, 0.12, 0.11), skin);
-    P(G.cyl8, mat(0, 1.42, 0.07, 0.2, 0, 0, 0.05, 0.1, 0.05), skin);
-    P(G.cyl8, mat(-0.24, 1.08, 0.04, 0.1, 0, 0.1, 0.05, 0.55, 0.05), cloth);          // left arm hanging
-    P(G.cyl8, mat(0.24, 1.48, 0.2, -0.95, 0, -0.25, 0.05, 0.5, 0.05), cloth);         // right arm reaching forward-up
-    P(G.box, mat(0.28, 1.66, 0.44, -0.9, 0, -0.2, 0.08, 0.12, 0.03), skin);            // hand, out of the wax
-    for (let k = 0; k < 4; k++) P(G.box, mat(0.25 + k * 0.022, 1.72, 0.5, -0.6, 0, 0, 0.014, 0.08, 0.014), skin); // fingers
-    return mergeInto(parts);
-  }
-
-  shellGeometries(rng) {
-    const out = [];
-    for (let v = 0; v < 3; v++) {
-      const parts = [];
-      const L = (x, y, z, sx, sy, sz, rx = 0) => parts.push([G.sphere, mat(x, y, z, rx, rng() * 3, 0, sx, sy, sz)]);
-      L(0, 0.25, 0, 0.46, 0.38, 0.4);
-      L(0, 0.68, 0.01, 0.31, 0.5, 0.27);
-      L(0, 1.13, 0.04, 0.33 + v * 0.02, 0.45, 0.25);
-      L(0, 1.52, 0.08, 0.17, 0.2, 0.17);
-      L(0.25, 1.45, 0.24, 0.1, 0.1, 0.24, -0.95);
-      L(-0.24, 1.05, 0.03, 0.1, 0.32, 0.1);
-      for (let k = 0; k < 5; k++) L((rng() - 0.5) * 0.5, 0.3 + rng() * 1.1, 0.12 + rng() * 0.12, 0.05 + rng() * 0.04, 0.12 + rng() * 0.2, 0.05); // runs of wax
-      const geo = mergeInto(parts);
-      // lumpy: displace along a coarse hash of the position (seams stay closed: same point, same push)
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        const h = Math.sin(x * 23.1 + y * 17.3 + v) * Math.sin(z * 19.7 - y * 11.1) * 0.025;
-        p.setXYZ(i, x * (1 + h * 2), y + h * 0.5, z * (1 + h * 2));
-      }
-      geo.computeVertexNormals();
-      out.push(geo);
-    }
-    return out;
-  }
-
-  shardGeometry(rng) {
-    const parts = [];
-    for (let k = 0; k < 16; k++) {
-      const a = rng() * Math.PI * 2, d = 0.25 + rng() * 0.45, s = 0.06 + rng() * 0.14, t = 0.75 + rng() * 0.2;
-      parts.push([G.box, mat(Math.cos(a) * d, s * 0.3, Math.max(-0.35, Math.sin(a) * d), rng() * 3, rng() * 3, rng() * 3, s, s * 0.5, s * 0.8), [t, t * 0.94, t * 0.75]]);
-    }
-    return mergeInto(parts);
   }
 
   interactEffigy(e) {
@@ -482,11 +431,17 @@ export class Story {
   breakEffigy(e) {
     const game = this.game;
     e.freed = true; e.soft = false; e.it.active = false;
-    e.shell.visible = false; e.shards.visible = true; e.soul.visible = true;
+    e.fig.startSlump(); e.pending = true;   // flame gutters out, the wax slumps; the rest follows in announceFreed
     this.freed++;
     game.progress.workersFreed = this.freed;
     game.events.emit('noise', { x: e.x, z: e.z, radius: BREAK_NOISE_RADIUS, source: 'item' });
     game.whispers?.playBreak?.(e.pos);
+  }
+
+  announceFreed(e) {
+    if (!e.pending) return;
+    e.pending = false;
+    const game = this.game;
     game.events.emit('workerFreed', { id: e.id, freed: this.freed, total: this.effigies.length, x: e.x, z: e.z });
     const all = this.freed >= this.effigies.length;
     game.events.emit('message', {
@@ -500,6 +455,7 @@ export class Story {
   // ------------------------------------------------------------------ ending
   onWon() {
     if (this.endingSent) return;
+    for (const e of this.effigies) this.announceFreed(e);
     this.endingSent = true;
     const game = this.game, total = this.effigies.length;
     const kind = total > 0 && this.freed >= total ? 'freed' : 'escaped';
@@ -554,11 +510,11 @@ export class Story {
         e.pct = pct;
         e.it.prompt = e.soft ? 'Break the wax' : pct > 0 ? `Softening the wax... ${pct}%` : 'A wax figure. Someone is inside';
       }
-      const k = e.heat;
-      e.shellMat.opacity = 0.8 - 0.3 * k;
-      const glow = 0.15 + k * 0.5 + (heating ? 0.35 + Math.sin(this.time * 17) * 0.08 : 0);
-      e.shellMat.emissiveIntensity += (glow - e.shellMat.emissiveIntensity) * Math.min(1, dt * 6);
-      e.shell.scale.set(1 + k * 0.03, 1 - k * 0.07, 1 + k * 0.03);
+      e.fig.update(dt, e.heat, heating);
+    }
+    if (this.soulFlames) {
+      this.soulFlames.update(this.time, game.renderer, game.camera);
+      this.soulLight.update(dt, this.effigies.map((e) => e.fig), pl.position);
     }
     // coat drips
     for (let i = 0; i < this.drops.length; i++) {
@@ -574,21 +530,28 @@ export class Story {
   }
 
   updateFreed(e, dt) {
-    if (e.freedT >= 5) return;
+    if (e.freedT < SLUMP_DONE + 5) e.fig.update(dt, 1, false);
+    if (e.freedT >= SLUMP_DONE + 5) return;
     e.freedT += dt;
-    const t = e.freedT;
-    const s = Math.min(1, t / 1.2), ease = s * s * (3 - 2 * s);
-    e.figure.rotation.x = ease * 0.45; e.figure.position.y = -ease * 0.25;
-    e.figMat.opacity = Math.max(0, 1 - Math.max(0, t - 1.2) / 3);
-    e.soul.position.y = 1.4 + t * 0.45;
+    const t = e.freedT - SLUMP_DONE;   // the slumped wax stays as a heap; the breath rises out of it
+    if (t < 0) return;
+    this.announceFreed(e);
+    e.soul.visible = true;
+    e.soul.position.y = 0.6 + t * 0.45;
     e.soul.material.opacity = Math.min(1, t * 2) * Math.max(0, 1 - t / 4.5) * 0.9;
-    if (t >= 5) { e.figure.visible = false; e.soul.visible = false; e.collider.on = false; }
+    if (t >= 5) { e.soul.visible = false; e.collider.on = false; }
   }
 
   // ------------------------------------------------------------------ debug
   debugFree(n = 3) {
     for (const e of this.effigies) { if (n <= 0) break; if (!e.freed) { e.heat = 1; e.soft = true; this.breakEffigy(e); n--; } }
     return this.freed;
+  }
+  debugSouls() {
+    return {
+      light: this.soulLight?.light ? { on: true, intensity: +this.soulLight.light.intensity.toFixed(2), target: this.effigies.findIndex((e) => e.fig === this.soulLight.target) } : { on: false },
+      souls: this.effigies.map((e) => ({ id: e.id, variant: e.index, staff: !!e.fig.staff, flame: +e.fig.flame.toFixed(2), melt: +e.fig.u.uMelt.value.toFixed(2), glow: +e.fig.u.uGlow.value.toFixed(2), freed: e.freed, announced: e.freed && !e.pending })),
+    };
   }
   debugInfo() {
     return {
