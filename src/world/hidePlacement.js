@@ -47,7 +47,7 @@ function quietCell(grid, x, z) {
  * Paired vents: a short duct straight through a 1-2 cell thick wall joining two rooms whose walking route is long.
  * Returns [{a:{x,z}, b:{x,z}, dir:[dx,dz] (a->b), wall:[{x,z}...], walk}] (cell coords; a/b are the floor cells).
  */
-export function pickVents(grid, { count = 2, minWalk = 12, minApart = 8 } = {}) {
+export function pickVents(grid, { count = 2, minWalk = 12, minApart = 8, busy = null } = {}) {
   const cands = [];
   for (let z = 0; z < grid.height; z++) for (let x = 0; x < grid.width; x++) {
     if (!quietCell(grid, x, z)) continue;
@@ -64,6 +64,7 @@ export function pickVents(grid, { count = 2, minWalk = 12, minApart = 8 } = {}) 
       for (const w of wall) for (const s of [-1, 1]) if (grid.get(w.x + px * s, w.z + pz * s) !== '#') flat = false;
       if (!flat) continue;
       if (dx < 0 || dz < 0) continue; // each pair once (a is always the -x / -z side)
+      if (busy && (busy(x, z, dx, dz) || busy(bx, bz, -dx, -dz))) continue; // pipes or signs already on that wall
       cands.push({ a: { x, z }, b: { x: bx, z: bz }, dir: [dx, dz], wall });
     }
   }

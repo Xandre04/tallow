@@ -137,7 +137,10 @@ export class Story {
         let w = null;
         if (needWall) {
           const order = wall ? [wall, ...DIR_LIST.filter((d) => d !== wall)] : DIR_LIST;
-          w = order.find((d) => grid.get(x + DIRS[d][0], z + DIRS[d][1]) === '#');
+          const world = this.game.world;
+          w = order.find((d) => grid.get(x + DIRS[d][0], z + DIRS[d][1]) === '#' && !world.isFaceBusy?.(x, z, DIRS[d][0], DIRS[d][1]));
+          if (!w) { this.used.delete(grid.index(x, z)); continue; } // every wall here already carries pipes/signs
+          world.markFace?.(x, z, DIRS[w][0], DIRS[w][1]);
         }
         return { x, z, wall: w };
       }

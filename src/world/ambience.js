@@ -106,6 +106,8 @@ export class Ambience {
       const w = grid.cellToWorld(c.x, c.z);
       const vx = w.x + c.dx * (T / 2 - 0.12), vz = w.z + c.dz * (T / 2 - 0.12);
       if (!far(this.vents, vx, vz, 14)) continue;
+      if (g.world?.isFaceBusy?.(c.x, c.z, c.dx, c.dz)) continue; // pipes, signs or a story prop already there
+      g.world?.markFace?.(c.x, c.z, c.dx, c.dz);
       this.vents.push({ x: vx, y: 2.25 + rnd() * 0.3, z: vz, nx: -c.dx, nz: -c.dz, timer: 2 + rnd() * 6, burst: 0, emit: 0, light: 0, gain: null });
     }
     // vent stubs: short rusty pipe ends sticking out of the wall

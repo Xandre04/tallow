@@ -40,7 +40,9 @@ export class HideSpots {
   build() {
     const g = this.game, grid = g.grid;
     const add = (m, geo, matrix, tint, uvs) => this.world.addGeo(m, geo, matrix, tint, uvs);
-    const pairs = pickVents(grid, { count: 2 });
+    const W = this.world;
+    const pairs = pickVents(grid, { count: 2, busy: (x, z, dx, dz) => W.isFaceBusy(x, z, dx, dz) });
+    for (const p of pairs) { W.markFace(p.a.x, p.a.z, p.dir[0], p.dir[1]); W.markFace(p.b.x, p.b.z, -p.dir[0], -p.dir[1]); }
     const tables = pickTables(grid, { count: 4, avoid: pairs.flatMap(p => [p.a, p.b]) });
     const cloth = [];
     tables.forEach((c, i) => this.buildTable(add, c, i % 2 === 0, cloth));

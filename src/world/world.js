@@ -222,8 +222,19 @@ export class World {
   }
 
   // ---------------------------------------------------------------- set dressing
+  /** Wall faces already carrying something (pipes, signs, props, vents), so later wall decorations don't overlap.
+   *  Internally a face is wall cell (x, z) with outward normal (dx, dz), as in this.faces. The public helpers take the
+   *  open floor cell (x, z) and the direction (dx, dz) from it toward the wall. */
+  faceKey(x, z, dx, dz) { return `${x},${z},${dx},${dz}`; }
+  isWallFaceBusy(x, z, dx, dz) { return !!this.busyFaces?.has(this.faceKey(x, z, dx, dz)); }
+  markWallFace(x, z, dx, dz) { (this.busyFaces ||= new Set()).add(this.faceKey(x, z, dx, dz)); }
+  isFaceBusy(x, z, dx, dz) { return this.isWallFaceBusy(x + dx, z + dz, -dx, -dz); }
+  markFace(x, z, dx, dz) { this.markWallFace(x + dx, z + dz, -dx, -dz); }
+
   buildPipes(rng, open, solid) {
     const T = this.game.grid.tile, H = this.H;
+    // the level's wall valves sit on the faces behind 'V' cells: keep pipes off them
+    for (const f of this.faces) if (this.game.grid.get(f.x + f.dx, f.z + f.dz) === 'V') this.markWallFace(f.x, f.z, f.dx, f.dz);
     const add = (m, geo, matrix, tint, uvs) => this.addGeo(m, geo, matrix, tint, uvs);
     // group faces into straight runs per (orientation, boundary line, side)
     const lines = new Map();
@@ -247,8 +258,9 @@ export class World {
     }
     // vertical drop pipes with valve wheels + junction boxes
     for (const f of this.faces) {
-      if (f.locker) continue;
+      if (f.locker || this.isWallFaceBusy(f.x, f.z, f.dx, f.dz)) continue;
       const hv = hash3(f.x, f.z, f.dx * 3 + f.dz + 7);
+      if (hv < 0.13) for (const k of [-1, 0, 1]) this.markWallFace(f.x + f.dz * k, f.z - f.dx * k, f.dx, f.dz); // its offset can reach the next face
       const cx = (f.x + 0.5) * T + f.dx * T / 2, cz = (f.z + 0.5) * T + f.dz * T / 2;
       const rx = f.dz, rz = -f.dx;
       if (hv < 0.07) {
@@ -604,9 +616,10 @@ export class World {
     // "NO NAKED LIGHTS" / "VAT ROOM 3" on a few deterministic faces
     let placed = 0;
     for (const f of this.faces) {
-      if (f.locker || placed > 5) continue;
+      if (f.locker || placed > 5 || this.isWallFaceBusy(f.x, f.z, f.dx, f.dz)) continue;
       const h = hash3(f.x, f.z, 4242 + f.dx * 7 + f.dz);
       if (h > 0.035) continue;
+      this.markWallFace(f.x, f.z, f.dx, f.dz);
       const row = placed % 2;
       const p = new THREE.Vector3((f.x + 0.5) * T + f.dx * T / 2, 1.95, (f.z + 0.5) * T + f.dz * T / 2);
       quads.push([row, p, new THREE.Vector3(f.dx, 0, f.dz), 1.6, 0.4]); placed++;
