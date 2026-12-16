@@ -6,6 +6,7 @@
 //   - at most MAX_FRACTION of the killable lamps die in a run, and never during a chase.
 // Emits 'lampDecay' {x, y, z, index} when a lamp pops.
 import { FLOOR_ZONES } from '../core/map.js';
+import { getSaves } from '../core/saves.js';
 
 const EVERY = 70;          // one lamp per 70 s of play...
 const PER_FUSE = 1.2;      // ...plus 1.2 per fuse collected
@@ -21,6 +22,27 @@ export class LampDecay {
     this.dying = null;     // {l, t}
     this.cooldown = 0;
     this.checkT = 0;
+    getSaves(game).register('lamps', { save: () => this.saveState(), restore: (d) => this.restoreState(d) });
+  }
+
+  // ---- wax-press save (src/core/saves.js): every lamp's pattern (dead or alive) and the decay pacing ----
+  saveState() {
+    const ls = this.game.world?.lampSys; if (!ls) return undefined;
+    // a lamp mid over-volt flash is as good as dead
+    return { lamps: ls.lamps.map(l => [l.flash > 0 ? 'dead' : l.pattern, l.doomed ? 1 : 0]), decayed: this.decayed, dying: this.dying?.i ?? -1 };
+  }
+
+  /** Lamps that died after the save light up again (and lamps dead at save time stay dead). */
+  restoreState(d) {
+    const ls = this.game.world?.lampSys; if (!ls) return;
+    ls.lamps.forEach((l, i) => {
+      const s = d.lamps[i]; if (!s) return;
+      l.pattern = s[0]; l.doomed = !!s[1]; l.flash = 0; l.burst = 0; l.hv = 1; l.timer = Math.random() * 5;
+    });
+    ls.blackout = 0; ls.relight = 0; ls.assignTimer = 0;
+    this.decayed = d.decayed;
+    this.dying = d.dying >= 0 ? { i: d.dying, t: 2.5 } : null;
+    this.cooldown = COOLDOWN; this.checkT = 2;
   }
 
   init() {

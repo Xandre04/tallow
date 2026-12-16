@@ -7,6 +7,7 @@
 // armed after fuse 2, fires when the beam looks down a long corridor), 'surge' (event: all fuses found).
 import * as THREE from 'three';
 import { TallowModel, loadTallowAssets } from '../enemy/model.js';
+import { getSaves } from '../core/saves.js';
 
 const MIN_GAP = 70, GAP_SCRIPTED = 8;
 const _v = new THREE.Vector3();
@@ -21,6 +22,22 @@ export class ScareDirector {
     this.apparitionArmed = false; this.appT = 0;
     this.checkT = 0;
     this.sparks = null;
+    getSaves(game).register('scares', { save: () => this.saveState(), restore: (d) => this.restoreState(d) });
+  }
+
+  // ---- wax-press save (src/core/saves.js): which scares are spent / armed, including the world's two scripted ones.
+  // The spacing clock (lastT) is not rolled back: the death scare just reset it, so nothing fires right after a restore.
+  saveState() {
+    return { done: { ...this.done }, bursts: this.bursts, armed: this.apparitionArmed, lastKind: this.lastKind, world: { ...this.world.scaresDone } };
+  }
+
+  restoreState(d) {
+    Object.assign(this.done, d.done); this.bursts = d.bursts; this.apparitionArmed = d.armed; this.lastKind = d.lastKind;
+    Object.assign(this.world.scaresDone, d.world);
+    // pending one-shots die with the timeline they belonged to
+    this.hideTimer = -1; this.surgeTimer = 0; this.appT = 0;
+    if (this.app) this.app.root.visible = false;
+    if (this.world.timers) this.world.timers.length = 0; // the world's queued glimpse / slam
   }
 
   get now() { return this.game.time.elapsed; }

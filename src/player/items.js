@@ -10,6 +10,7 @@ import { registerItemSfx } from '../audio/item-sfx.js';
 import { ItemsHud } from '../ui/items-hud.js';
 import { glowTexture } from '../world/textures.js';
 import { registerAction, getKeys } from '../core/actions.js';
+import { getSaves } from '../core/saves.js';
 
 // Item actions go through the rebindable action map (src/core/actions.js): keyboard, gamepad and touch.
 registerAction('throw', 'Throw bottle', ['KeyG'], { pad: [4], touch: true, touchLabel: 'Throw' });
@@ -60,6 +61,27 @@ export class Items {
     this.timers = [];
     this.stats = { thrown: 0, shattered: 0, placed: 0, snuffed: 0, wound: 0 };
     this.t = 0; this.assignT = 0;
+    getSaves(game).register('items', { save: () => this.saveState(), restore: (d) => this.restoreState(d) });
+  }
+
+  // ---------------------------------------------------------------- wax-press save (src/core/saves.js)
+  saveState() {
+    return { inv: { ...this.inv }, charge: this.lantern.charge, on: this.lantern.on, hinted: this.lantern.hinted, pickups: (this.pickups?.items || []).map(i => i.active) };
+  }
+
+  /** Inventory, lantern and pickups back to the save; bottles in flight, placed candles and pending hints are cleared. */
+  restoreState(d) {
+    Object.assign(this.inv, d.inv);
+    const L = this.lantern;
+    L.charge = d.charge; L.winding = false; L.hinted = !!d.hinted; L.ratchetT = 0; L.noiseT = 0;
+    const on = !!d.on && this.inv.lantern;
+    if (L.on !== on) { L.on = on; this.game.events.emit('lantern', { on }); }
+    if (on && this.game.player?.flashlightOn) this.game.player.flashlightOn = false;
+    (this.pickups?.items || []).forEach((it, i) => { if (i < d.pickups.length) { it.active = d.pickups[i]; it.mesh.visible = it.active; } });
+    for (const b of this.bottles) { b.active = false; b.mesh.visible = false; }
+    if (this.shards) this.shards.visible = false;
+    for (const c of this.candles) { this.putOut(c, false); c.used = false; c.life = 0; c.mesh.visible = false; }
+    this.timers.length = 0; this.assignT = 0;
   }
 
   /** Short label of an action's first key, for prompts and the HUD. */

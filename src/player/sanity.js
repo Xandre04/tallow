@@ -6,6 +6,7 @@
 // Exposes game.sanity (0..1, 1 = calm) and emits 'sanity' {value, level, prev, dir} when crossing LEVELS.
 // Effects are capped (MAX_MAD) so the game stays playable at 0.
 import * as THREE from 'three';
+import { getSaves } from '../core/saves.js';
 
 const LEVELS = [0.75, 0.5, 0.25, 0.1];   // event thresholds; level = number of thresholds below current value
 const HYST = 0.03;
@@ -30,6 +31,11 @@ export class Sanity {
     this.stepTimer = 12; this.stepSeq = 0; this.stepGap = 0; this.stepPos = { x: 0, y: 0, z: 0 };
     this.audioFx = null;
     game.sanity = 1;
+    // wax-press save: the value; hallucinations in progress are dropped on restore
+    getSaves(game).register('sanity', {
+      save: () => ({ value: this.value }),
+      restore: (d) => { this.ghostDur = 0; this.fx.ghost.a = 0; this.fx.mad = 0; this.stepSeq = 0; this.ghostTimer = 14; this.stepTimer = 12; this.set(d.value); },
+    });
   }
 
   init() {

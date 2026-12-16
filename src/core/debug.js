@@ -20,7 +20,8 @@ export function installDebug(game) {
       return game.progress.fuses;
     },
     scare(kind) { game.world.scares?.debugFire(kind); },
-    level: game.level?.debug, // fuse layout, puzzles, wax press: see Level.makeDebug() in src/world/level.js
+    level: game.level?.debug,
+    saves() { return { registered: game.saves?.keys() || [], saved: Object.keys(game.level?.save?.systems || {}) }; }, // wax-press save providers (src/core/saves.js) // fuse layout, puzzles, wax press: see Level.makeDebug() in src/world/level.js
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     hide(kind = 'locker', i = 0) { return game.world.hideSpots?.debugEnter(kind, i); }, // 'locker' | 'table' | 'vent'

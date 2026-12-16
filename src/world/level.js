@@ -8,6 +8,7 @@ import { glowTexture, paperTexture } from './textures.js';
 import { NOTES } from './notes.js';
 import { pickRunLayout, runRng, seedFromUrl } from './layout.js';
 import { Keypad } from '../ui/keypad.js';
+import { getSaves } from '../core/saves.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SAVE_USES = 3;
@@ -500,6 +501,7 @@ export class Level {
       valvesSolved: this.valvesSolved, cageOpen: this.cageOpen,
       x: r.x, z: r.z, yaw: press ? Math.atan2(press.pos.x - r.x, press.pos.z - r.z) + Math.PI : p.yaw,
       battery: p.battery, flashlightOn: p.flashlightOn,
+      systems: getSaves(g).saveAll(), // items, doors, story, lamps, sanity, enemy phase, scares, trails (src/core/saves.js)
     };
   }
 
@@ -535,6 +537,7 @@ export class Level {
     p.stamina = 1; p.exhausted = false; p.noise = 0; p.shake = 0; p.deathTime = 0; p.eyeHeight = 1.65;
     p.battery = s.battery; p.flashlightOn = s.flashlightOn && s.battery > 0;
     if (wasHidden) g.events.emit('hide', { hidden: false, locker: null });
+    getSaves(g).restoreAll(s.systems);
     this.resetEnemy();
     g.input.endFrame();
     g.setState('playing');
@@ -646,6 +649,7 @@ export class Level {
           valves: self.valves.map(v => ({ cell: v.cell, label: LABELS[v.label], turned: v.turned })),
           valvesSolved: self.valvesSolved, cageOpen: self.cageOpen, cage: self.cage?.cell,
           presses: self.presses.map(p => p.cell), saveUses: self.saveUses, hasSave: !!self.save,
+          saveSystems: getSaves(self.game).keys(), savedSystems: Object.keys(self.save?.systems || {}),
         };
       },
       turnValve: (i) => self.turnValve(i),

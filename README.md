@@ -91,7 +91,7 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
   hidden to hold your breath; run out and you gasp.
 - **Puzzles**: a valve sequence in the boiler room (the order is chalked on a tunnel wall) and a keypad cage whose code is
   in a note. Fuse and battery spots change every run.
-- **Wax presses** save your progress (3 uses per run); after death you can return to the last press.
+- **Wax presses** save your progress (3 uses per run); after death you can return to the last press. The save covers items, doors, effigies, notes, lamps, sanity, the monster's form and scares (achievements and the run timer are never rolled back).
 - **Second ending**: free the three workers sealed in wax (hold your light on them, then break them) before you leave.
 - **Second form**: after the third fuse the Tallow Man changes and gets faster. It leaves wax trails and softens under
   hot lamps.
