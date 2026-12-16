@@ -12,7 +12,8 @@ await page.addInitScript(q => localStorage.setItem('tallow.settings.v1', JSON.st
 await page.goto(opts.url || 'http://localhost:8080/?debug=1');
 await page.waitForFunction(() => window.__game && document.querySelector('#btn-play'), null, { timeout: 30000 });
 await page.screenshot({ path: dir + '/00-menu.jpg', type: 'jpeg' });
-await page.click('#btn-play');
+await page.click('#btn-play'); // opens the New run panel
+await page.click('#btn-run-start');
 await page.waitForTimeout(500);
 await page.evaluate(fs.readFileSync(new URL('./bot.js', import.meta.url), 'utf8'));
 await page.evaluate((o) => { const b = window.__bot; if (o.evade === false) b.evade = false; if (o.onlyFuses) b.onlyFuses = true; if (o.enemyOff) window.__game.debug.enemyOff(); if (o.grace !== undefined) window.__game.enemy.grace = o.grace; }, opts);

@@ -505,9 +505,9 @@ export class Level {
     };
   }
 
-  restore() {
+  restore(fromPause = false) {
     const s = this.save, g = this.game;
-    if (!s || (g.state !== 'dead' && !g.debugMode)) return false;
+    if (!s || (g.state !== 'dead' && !(fromPause && g.state === 'paused') && !g.debugMode)) return false;
     const w = g.world, p = g.player;
     // world items
     const gc = w.pickupGlow.geometry.attributes.color;

@@ -32,6 +32,7 @@ import { Calibration } from './ui/calibration.js';
 import { SettingsTabs } from './ui/settingsTabs.js';
 import { HowTo } from './ui/howto.js';
 import { Tips } from './ui/tips.js';
+import { installFlow } from './ui/flow.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -134,6 +135,7 @@ async function boot() {
   game.howto = new HowTo(game); game.howto.init(); game.tips = new Tips(game); game.tips.init(); // guide: How to play pages, first-time tips
   // settings: brightness (+ first-launch calibration screen), then tabs (after every module has added its rows)
   game.brightness = new Brightness(game); game.calibration = new Calibration(game); game.calibration.init(); game.settingsTabs = new SettingsTabs(game);
+  installFlow(game); // New run panel (difficulty), death screen details, pause restart / wax press
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.

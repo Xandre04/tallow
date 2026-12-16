@@ -180,7 +180,7 @@ export class ControlsUI {
         else if (id === 'pause') g.resume();
         break;
       case 9:
-        if (id === 'menu') g.start();
+        if (id === 'menu') (g.flow?.newRun ? g.flow.newRun.open() : g.start());
         else if (id === 'death' || id === 'win') (scr.querySelector('.btn.primary') || list[0]).click();
         else if (id === 'settings' || id === 'howto') ui.back();
         break;

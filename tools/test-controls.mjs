@@ -97,6 +97,8 @@ try {
   await tp.goto(base + '/?debug=1&touch=1');
   await tp.waitForFunction(() => window.__game?.debug, null, { timeout: 30000 });
   await tp.tap('#btn-play');
+  await tp.waitForTimeout(100);
+  await tp.tap('#btn-run-start');
   await tp.waitForTimeout(300);
   const t0 = await tp.evaluate(() => ({ s: window.__game.state, on: document.getElementById('touch-layer').classList.contains('on'), btns: [...document.querySelectorAll('#touch-layer .t-btn')].map((b) => b.dataset.action) }));
   check('tap Play starts, touch layer on', t0.s === 'playing' && t0.on, JSON.stringify(t0));

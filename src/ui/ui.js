@@ -204,7 +204,7 @@ export class UI {
   wantedScreen() {
     const g = this.game;
     switch (g.state) {
-      case 'menu': return ['settings', 'howto', 'achievements', 'collection', 'calibrate'].includes(this.current) ? this.current : 'menu';
+      case 'menu': return ['settings', 'howto', 'achievements', 'collection', 'calibrate', 'newrun'].includes(this.current) ? this.current : 'menu';
       case 'paused':
         if (g.autoStarted) return 'click';
         return this.current === 'settings' || this.current === 'collection' || this.current === 'calibrate' ? this.current : 'pause';
