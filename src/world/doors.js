@@ -233,7 +233,7 @@ export class Doors {
     const closed = !d.broken && d.angle < CLOSED;
     if (closed !== d.closed) { d.closed = closed; this.game.grid.setDoorClosed(d.cx, d.cz, closed, d.passage); }
     d.it.active = !d.broken;
-    d.it.prompt = d.angle < OPEN * 0.4 ? 'Open door (hold E: quietly)' : 'Close door (hold E: quietly)';
+    d.it.prompt = d.angle < OPEN * 0.4 ? 'Open door (hold: quietly)' : 'Close door (hold: quietly)';
   }
 
   /** Signed side of world point (x, z) relative to the door plane: +1 / -1 along the passage axis. */

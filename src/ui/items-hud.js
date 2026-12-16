@@ -13,6 +13,9 @@ const CSS = `
 .tallow-ui .hud-items .lbar .fill { position: absolute; inset: 0; transform-origin: 0 50%; background: #e0a85a; transition: transform .15s linear; }
 .tallow-ui .hud-items .it.lit svg { stroke: #f0c070; filter: drop-shadow(0 0 4px rgba(255, 170, 70, .7)); }
 .tallow-ui .hud-items .it.winding .lbar .fill { background: #ffd28a; }
+.tallow-ui .hud-items .it.on:not(.empty) .k { color: var(--dim, #8d877a); padding: 0 4px; border: 1px solid rgba(216, 210, 192, .22); }
+.tallow-ui .hud-items .items-hint { font: italic 12px var(--serif, serif); color: var(--faint, #5d594f); letter-spacing: .04em; opacity: 0; transition: opacity 1.2s; }
+.tallow-ui .hud-items .items-hint.on { opacity: .75; }
 `;
 const BOTTLE_SVG = '<svg viewBox="0 0 14 22"><path d="M5.5 1h3v5l2.5 3v11.5h-8V9l2.5-3z"/></svg>';
 const CANDLE_SVG = '<svg viewBox="0 0 14 22"><path d="M7 1c1.6 2 1.6 3.6 0 4.6C5.4 4.6 5.4 3 7 1z"/><path d="M7 6v2"/><rect x="4" y="8" width="6" height="13"/></svg>';
@@ -32,13 +35,15 @@ export class ItemsHud {
     el.innerHTML = `
       <div id="hud-lantern" class="it">${LANTERN_SVG}<span class="k" id="hud-lantern-k"></span><div class="lbar"><div id="hud-lantern-fill" class="fill"></div></div></div>
       <div id="hud-candles" class="it">${CANDLE_SVG}<span class="k" id="hud-candles-k"></span><span class="n" id="hud-candles-n">0</span></div>
-      <div id="hud-bottles" class="it">${BOTTLE_SVG}<span class="k" id="hud-bottles-k"></span><span class="n" id="hud-bottles-n">0</span></div>`;
+      <div id="hud-bottles" class="it">${BOTTLE_SVG}<span class="k" id="hud-bottles-k"></span><span class="n" id="hud-bottles-n">0</span></div>
+      <div id="hud-items-hint" class="items-hint">Empty hands. Bottles, candles, a lantern lie about.</div>`;
     hud.appendChild(el);
     const $ = (id) => document.getElementById(id);
     this.el = {
       bottles: $('hud-bottles'), bottlesN: $('hud-bottles-n'), bottlesK: $('hud-bottles-k'),
       candles: $('hud-candles'), candlesN: $('hud-candles-n'), candlesK: $('hud-candles-k'),
       lantern: $('hud-lantern'), lanternFill: $('hud-lantern-fill'), lanternK: $('hud-lantern-k'),
+      hint: $('hud-items-hint'),
     };
   }
 
@@ -62,6 +67,10 @@ export class ItemsHud {
       last.c = c; el.candlesN.textContent = `${inv.candles}/${it.limits.candles}`;
       el.candles.classList.toggle('on', inv.everCandles); el.candles.classList.toggle('empty', inv.everCandles && inv.candles === 0);
     }
+    // Empty-state hint: only during the first minute of a run, while nothing was ever picked up, and with tips on.
+    const g = it.game, runT = (g.time?.elapsed ?? 0) - (g.progress?.startTime ?? 0);
+    const hint = !inv.everBottles && !inv.everCandles && !inv.lantern && runT > 4 && runT < 60 && g.settings?.tips !== false && !g.intro?.isPlaying;
+    if (last.hint !== hint) { last.hint = hint; el.hint.classList.toggle('on', hint); }
     const L = it.lantern, ch = Math.round(L.charge * 100), l = `${inv.lantern}|${ch}|${L.on}|${L.winding}`;
     if (last.l !== l) {
       last.l = l;

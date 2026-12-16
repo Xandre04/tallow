@@ -26,6 +26,8 @@ import { RunTimer } from './ui/timer.js';
 import { Collection } from './ui/collection.js';
 import { Achievements } from './ui/achievements.js';
 import { Captions } from './ui/captions.js';
+import { HowTo } from './ui/howto.js';
+import { Tips } from './ui/tips.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -124,6 +126,7 @@ async function boot() {
   game.sanityMeter = new Sanity(game); game.ambience = new Ambience(game); game.lampDecay = new LampDecay(game); game.music = new Music(game);
   game.sanityMeter.init(); game.ambience.init(); game.lampDecay.init();
   for (const [k, C] of [['timer', RunTimer], ['collection', Collection], ['achievements', Achievements], ['captions', Captions]]) { game[k] = new C(game); game[k].init(); }
+  game.howto = new HowTo(game); game.howto.init(); game.tips = new Tips(game); game.tips.init(); // guide: How to play pages, first-time tips
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -191,6 +194,7 @@ async function boot() {
       game.music.update(dt); game.sanityMeter.updateAudio();
       game.ui.update(dt);
       game.timer.update(dt); game.achievements.update(dt); game.captions.update(dt);
+      game.tips.update(dt);
       game.post.render(dt);
     } catch (e) {
       console.error(e);
