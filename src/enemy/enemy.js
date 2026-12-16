@@ -6,6 +6,7 @@ import { TallowModel, loadTallowAssets } from './model.js';
 import { patchTallowMaterial, MeltFX } from './melt.js';
 import { EnemyPhase } from './phase.js';
 import { WaxTrails } from './trails.js';
+import { Director } from './director.js';
 
 const DEATH_DIST = 1.75; // root distance; the hunched pose puts its face ~0.7 m from the camera
 
@@ -43,6 +44,7 @@ export class Enemy {
     this.brain = new Brain(g, this.position);
     this.brain.yaw = Math.random() * Math.PI * 2;
     this.brain.attach(g.events, () => this.enabled && g.state === 'playing');
+    this.director = new Director(g, this.brain); // pacing: hunt after a quiet spell, relief after a chase
     g.events.on('playerDied', () => this.onPlayerDied());
     // melt shader (lamp heat), second form after the 3rd fuse, wax trails
     this.meltU = patchTallowMaterial(this.model.material, this.model.body, this.model.head);
@@ -73,6 +75,7 @@ export class Enemy {
     const b = this.brain, a = this._anim;
     if (ph.busy) { b.speed = 0; ph.fillAnim(a); } // transforming: it stands and roars
     else {
+      this.director?.update(dt);
       this.brain.update(dt);
       a.speed = b.speed; a.sniff = b.anim.sniff; a.armsUp = b.anim.armsUp; a.alert = b.anim.alert; a.reach = b.anim.lockerReach; a.death = 0;
     }
@@ -128,6 +131,7 @@ export class Enemy {
     i.enabled = this.enabled; i.distanceToPlayer = +this.distanceToPlayer.toFixed(2);
     i.phase = this.phase?.phase ?? 1; i.phaseBlend = +(this.phase?.blend ?? 0).toFixed(2); i.transforming = !!this.phase?.busy;
     i.melt = +(this.melt?.heat ?? 0).toFixed(2); i.mods = { ...this.brain.mods }; i.trails = this.trails?.info();
+    i.director = this.director?.info();
     return i;
   }
 }
