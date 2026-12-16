@@ -26,7 +26,7 @@ try {
         litCandles: it.candles.filter(c => c.lit || c.mesh.visible).length,
         doors: g.world.doors.list.map(d => [d.closed, d.broken, +d.angle.toFixed(2)]),
         doorGrid: g.world.doors.list.map(d => g.grid.isDoorClosed(d.cx, d.cz)),
-        effigies: st.effigies.map(e => [e.freed, e.soft, +e.heat.toFixed(2), e.shell.visible, e.it.active]), workersFreed: g.progress.workersFreed,
+        effigies: st.effigies.map(e => [e.freed, e.soft, +e.heat.toFixed(2), e.fig.slumpT < 0, e.it.active]), workersFreed: g.progress.workersFreed,
         storyNotes: st.notes.map(n => n.active && n.mesh.visible), examined: st.props.map(p => !!p.it?.examined),
         lamps: ls.lamps.map(l => (l.pattern === 'dead' || l.doomed) ? 0 : 1), decayed: g.lampDecay.decayed,
         sanity: +g.sanity.toFixed(2),
