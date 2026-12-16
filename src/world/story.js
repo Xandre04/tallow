@@ -11,6 +11,7 @@ import { G, box, cylBetween, puddle } from './props.js';
 import * as TX from './textures.js';
 import { STORY_NOTES, NOTES } from './notes.js';
 import { loadSoulAsset, SoulFigure, SoulFlames, SoulLight, SLUMP_DONE } from './souls.js';
+import { getSaves } from '../core/saves.js';
 
 const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const DIR_LIST = ['N', 'E', 'S', 'W'];
@@ -69,6 +70,38 @@ export class Story {
     this.freed = 0;
     this.time = 0;
     this.endingSent = false;
+    getSaves(game).register('story', { save: () => this.saveState(), restore: (d) => this.restoreState(d) });
+  }
+
+  // ------------------------------------------------------------------ wax-press save (src/core/saves.js)
+  saveState() {
+    return {
+      effigies: this.effigies.map((e) => ({ heat: e.heat, soft: e.soft, freed: e.freed })),
+      notes: this.notes.map((n) => n.active),
+      examined: this.props.map((p) => !!p.it?.examined),
+    };
+  }
+
+  restoreState(d) {
+    this.effigies.forEach((e, i) => {
+      const s = d.effigies[i]; if (!s) return;
+      if (e.freed && !s.freed) { // back into the wax
+        e.freed = false; e.freedT = 0; e.pending = false;
+        e.soul.visible = false; e.soul.material.opacity = 0; e.soul.position.y = 1.4;
+        e.figure.visible = true; e.fig.reset();
+        e.collider.on = true; e.it.active = true;
+        if (!this.anchors.some((a) => a.effigy === e)) this.anchors.unshift({ x: e.x, y: 1.5, z: e.z, kind: 'effigy', effigy: e });
+      } else if (!e.freed && s.freed) { // (cannot happen in play: freeing is permanent) jump to the end of the release
+        e.freed = true; e.freedT = 5; e.it.active = false;
+        e.soul.visible = false; e.collider.on = false; e.fig.startSlump(); e.fig.slumpT = 99;
+        const ai = this.anchors.findIndex((a) => a.effigy === e); if (ai >= 0) this.anchors.splice(ai, 1);
+      }
+      if (!e.freed) { e.heat = s.heat; e.soft = s.soft; e.heating = false; e.noiseT = 0; e.pct = -1; }
+    });
+    this.freed = this.effigies.filter((e) => e.freed).length;
+    this.game.progress.workersFreed = this.freed;
+    this.notes.forEach((n, i) => { if (i < d.notes.length) { n.active = d.notes[i]; n.mesh.visible = n.active; } });
+    this.props.forEach((p, i) => { if (p.it) p.it.examined = !!d.examined[i]; });
   }
 
   async init() {
@@ -186,7 +219,7 @@ export class Story {
     const text = texts[variant % texts.length];
     const it = {
       kind: 'examine', prompt: 'Examine', position: new THREE.Vector3(pos.x, pos.y, pos.z), active: true,
-      interact: () => this.game.events.emit('message', { text, duration: 5 }),
+      interact: () => { it.examined = true; this.game.events.emit('message', { text, duration: 5 }); },
     };
     this.game.world.interactables.push(it);
     return it;

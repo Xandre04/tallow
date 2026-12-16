@@ -174,6 +174,11 @@ export class SoulFigure {
 
   /** Freed: flame gutters out, the wax slumps into its puddle. */
   startSlump() { if (this.slumpT < 0) this.slumpT = 0; }
+  /** Undo the slump (wax-press restore to a time before it was freed). */
+  reset() {
+    this.slumpT = -1; this.flame = 1; this.u.uMelt.value = 0;
+    if (this.staffPivot) this.staffPivot.rotation.set(0, 0, 0);
+  }
   get slumped() { return this.slumpT >= SLUMP_DONE; }
 }
 

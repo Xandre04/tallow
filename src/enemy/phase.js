@@ -5,6 +5,7 @@
 // Emits 'enemyPhase' {phase: 2} when the transformation starts.
 import * as THREE from 'three';
 import { SFX } from '../audio/sfx.js';
+import { getSaves } from '../core/saves.js';
 
 export const PHASE2 = { hearing: 1.3, speed: 1.1, search: 1.6, light: 1.0 };
 const DELAY = 0.6;       // after the fuse pickup, before the roar
@@ -35,6 +36,20 @@ export class EnemyPhase {
     this.phase = 1; this.t = -1; this.blend = 0; this.roared = false;
     this.buildExtras();
     game.events.on('pickup', (p) => { if (p.kind === 'fuse' && game.progress.fuses >= 3) this.trigger(); });
+    getSaves(game).register('enemyPhase', { save: () => ({ phase: this.phase }), restore: (d) => this.restorePhase(d.phase) });
+  }
+
+  /** Wax-press restore. Phase 1: the second form is undone completely (look, mods, roar); phase 2: fully transformed. */
+  restorePhase(phase) {
+    this.flickerT = 0;
+    if (phase >= 2) {
+      this.phase = 2; this.t = DELAY + TRANSFORM; this.blend = 1; this.roared = true; this.u.uPhase.value = 1;
+      return;
+    }
+    this.phase = 1; this.t = -1; this.blend = 0; this.roared = false; this.u.uPhase.value = 0;
+    this.extraMesh.visible = false; this.crown.visible = false;
+    for (const e of this.extraArms) { e.sh.scale.setScalar(0.001); e.main.sh.scale.y = 1; e.main.el.scale.y = 1; }
+    this.applyMods(this.enemy.brain?.mods || {});
   }
 
   /** Frozen while transforming (it stands and roars). */

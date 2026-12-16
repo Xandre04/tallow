@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { SFX } from '../audio/sfx.js';
 import { hash3, mergeInto, mat } from './util.js';
 import { G } from './props.js';
+import { getSaves } from '../core/saves.js';
 
 const OPEN = 1.5;            // fully open leaf angle (rad), leaf lies along the doorway wall
 const CLOSED = 0.2;          // below this angle (and not broken) the door counts as closed for the grid
@@ -157,6 +158,30 @@ export class Doors {
     this.enemyJob = null;         // {door, mode: 'open'|'bash', t, ...}
     this.stats = { playerOpen: 0, playerClose: 0, enemyOpen: 0, bashHits: 0, broken: 0 };
     this.lastShake = 0;
+    getSaves(game).register('doors', { save: () => this.list.map(d => [+d.target.toFixed(3), d.broken ? 1 : 0]), restore: (s) => this.restoreState(s) });
+  }
+
+  /** Wax-press restore: each door back to its saved angle and broken state; grid flags, prompts and leaves follow. */
+  restoreState(s) {
+    const grid = this.game.grid, b = this.game.enemy?.brain;
+    let mended = false;
+    this.list.forEach((d, i) => {
+      if (!s[i]) return;
+      const [angle, broken] = s[i];
+      if (d.broken && !broken) mended = true;
+      d.broken = !!broken; d.breakT = broken ? 1 : 0;
+      d.angle = d.target = angle; d.rate = 0; d.jolt = 0; d.arrive = null;
+      const closed = !d.broken && d.angle < CLOSED;
+      d.closed = closed; grid.setDoorClosed(d.cx, d.cz, closed, d.passage);
+      this.sync(d); this.pose(d);
+    });
+    this.pending = null;
+    if (this.enemyJob) { this.enemyJob = null; if (b) { b.hold = 0; if (b.anim) b.anim.lockerReach = false; } }
+    if (mended) { // splinters of a door that is whole again would be lying about: sweep them all up
+      _m.makeScale(0, 0, 0);
+      for (const sp of this.splinterState) { sp.fly = false; this.splinters.setMatrixAt(sp.idx, _m); }
+      this.splintersFlying = 0; this.splinters.instanceMatrix.needsUpdate = true;
+    }
   }
 
   init() {

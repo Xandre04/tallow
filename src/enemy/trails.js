@@ -4,6 +4,7 @@
 // Fresh wax (< FRESH s) counts as the 'wet' footstep surface (wraps world.getFloorType).
 import * as THREE from 'three';
 import { QUALITY } from '../core/settings.js';
+import { getSaves } from '../core/saves.js';
 
 const MAX = 160;                                   // instances allocated (high quality cap)
 const CAP = { low: 48, medium: 100, high: 160 };   // live decals per quality
@@ -38,6 +39,8 @@ export class WaxTrails {
     this.acc = 0; this.foot = 1; this.dripT = 0;
     this.last = { x: 0, z: 0, ok: false };
     this.recs = Array.from({ length: MAX }, () => ({ x: 0, z: 0, r: 0, born: -1e9 }));
+    // wax-press restore: the monster is somewhere else now, so its old trails are wiped (nothing to save)
+    getSaves(game).register('trails', { save: () => ({}), restore: () => this.clear() });
 
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.aBorn = new THREE.InstancedBufferAttribute(new Float32Array(MAX).fill(-1e9), 1);
@@ -130,6 +133,13 @@ export class WaxTrails {
       const a = Math.random() * Math.PI * 2, r = Math.random() * 0.35;
       this.spawn(pos.x + Math.cos(a) * r + fx * 0.15, pos.z + Math.sin(a) * r + fz * 0.15, speed > 0.3 ? 0.14 + Math.random() * 0.08 : 0.3 + Math.random() * 0.2);
     }
+  }
+
+  /** Remove every decal. */
+  clear() {
+    for (const r of this.recs) r.born = -1e9;
+    this.aBorn.array.fill(-1e9); this.aBorn.clearUpdateRanges?.(); this.aBorn.needsUpdate = true;
+    this.head = 0; this.count = 0; this.mesh.count = 0; this.acc = 0; this.last.ok = false;
   }
 
   isFreshAt(x, z) {
