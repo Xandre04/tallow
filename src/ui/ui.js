@@ -204,10 +204,10 @@ export class UI {
   wantedScreen() {
     const g = this.game;
     switch (g.state) {
-      case 'menu': return ['settings', 'howto', 'achievements', 'collection'].includes(this.current) ? this.current : 'menu';
+      case 'menu': return ['settings', 'howto', 'achievements', 'collection', 'calibrate'].includes(this.current) ? this.current : 'menu';
       case 'paused':
         if (g.autoStarted) return 'click';
-        return this.current === 'settings' || this.current === 'collection' ? this.current : 'pause';
+        return this.current === 'settings' || this.current === 'collection' || this.current === 'calibrate' ? this.current : 'pause';
       case 'dead': return this.current === 'death' ? 'death' : null;   // shown after a delay
       case 'won': return this.current === 'win' ? 'win' : null;
       default: return null;

@@ -50,6 +50,11 @@ export function installDebug(game) {
     resetMeta() { game.achievements?.reset(); for (const k of ['tallow.best.v1', 'tallow.notesFound.v1']) localStorage.removeItem(k); },
     caption(text, opts) { game.events.emit('caption', { text, ...opts }); },
     findNote(key) { game.collection?.markFound(key); },
+    // settings tabs / brightness: settingsTab('video'), tabs() -> {current, tabs:{id:[keys]}}, brightness(v), calibrate()
+    settingsTab(id) { game.settingsTabs?.select(id); return game.settingsTabs?.current; },
+    tabs() { return game.settingsTabs?.info(); },
+    brightness(v) { if (v !== undefined) game.settings.set('brightness', v); return { value: game.settings.brightness, exposure: game.renderer.toneMappingExposure, gamma: game.post.u?.uGamma.value }; },
+    calibrate() { game.calibration?.open(game.ui.current === 'settings' ? 'settings' : 'menu'); },
     info() {
       return {
         state: game.state, fps: Math.round(game.fps), progress: { ...game.progress },

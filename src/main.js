@@ -26,6 +26,9 @@ import { RunTimer } from './ui/timer.js';
 import { Collection } from './ui/collection.js';
 import { Achievements } from './ui/achievements.js';
 import { Captions } from './ui/captions.js';
+import { Brightness } from './render/brightness.js';
+import { Calibration } from './ui/calibration.js';
+import { SettingsTabs } from './ui/settingsTabs.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -124,6 +127,8 @@ async function boot() {
   game.sanityMeter = new Sanity(game); game.ambience = new Ambience(game); game.lampDecay = new LampDecay(game); game.music = new Music(game);
   game.sanityMeter.init(); game.ambience.init(); game.lampDecay.init();
   for (const [k, C] of [['timer', RunTimer], ['collection', Collection], ['achievements', Achievements], ['captions', Captions]]) { game[k] = new C(game); game[k].init(); }
+  // settings: brightness (+ first-launch calibration screen), then tabs (after every module has added its rows)
+  game.brightness = new Brightness(game); game.calibration = new Calibration(game); game.calibration.init(); game.settingsTabs = new SettingsTabs(game);
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
