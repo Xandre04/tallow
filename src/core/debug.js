@@ -77,5 +77,6 @@ export function installDebug(game) {
     },
   };
   if (game.items) game.debug.items = game.items.debugApi();
+  if (game.tips) game.debug.tips = game.tips.debugApi(); // first-time tips: info(), trigger(id), show(id), reset()
   window.__game = game;
 }

@@ -30,6 +30,8 @@ import { EvacPlans } from './world/evacPlans.js';
 import { Brightness } from './render/brightness.js';
 import { Calibration } from './ui/calibration.js';
 import { SettingsTabs } from './ui/settingsTabs.js';
+import { HowTo } from './ui/howto.js';
+import { Tips } from './ui/tips.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -129,6 +131,7 @@ async function boot() {
   game.sanityMeter = new Sanity(game); game.ambience = new Ambience(game); game.lampDecay = new LampDecay(game); game.music = new Music(game);
   game.sanityMeter.init(); game.ambience.init(); game.lampDecay.init();
   for (const [k, C] of [['timer', RunTimer], ['collection', Collection], ['achievements', Achievements], ['captions', Captions]]) { game[k] = new C(game); game[k].init(); }
+  game.howto = new HowTo(game); game.howto.init(); game.tips = new Tips(game); game.tips.init(); // guide: How to play pages, first-time tips
   // settings: brightness (+ first-launch calibration screen), then tabs (after every module has added its rows)
   game.brightness = new Brightness(game); game.calibration = new Calibration(game); game.calibration.init(); game.settingsTabs = new SettingsTabs(game);
   installDebug(game);
@@ -198,6 +201,7 @@ async function boot() {
       game.music.update(dt); game.sanityMeter.updateAudio();
       game.ui.update(dt);
       game.timer.update(dt); game.achievements.update(dt); game.captions.update(dt);
+      game.tips.update(dt);
       game.post.render(dt);
     } catch (e) {
       console.error(e);

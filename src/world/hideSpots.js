@@ -10,6 +10,7 @@ import { box } from './props.js';
 import { mat, mergeInto } from './util.js';
 import { pickVents, pickTables } from './hidePlacement.js';
 import { BreathHold } from '../player/breathHold.js';
+import { keyLabel } from '../core/actions.js';
 
 const CRAWL_SPEED = 0.85;          // m/s inside a duct
 const CRAWL_NOISE_EVERY = 0.7;     // metres crawled per 'noise' event
@@ -115,7 +116,7 @@ export class HideSpots {
     const p = this.game.player;
     if (p.isHidden) { if (p.hiddenIn === spot) p.exitLocker(); return; }
     if (p.flashlightOn) {
-      this.game.events.emit('message', { text: 'Not with the light on. Switch it off first (F).', duration: 3 });
+      this.game.events.emit('message', { text: `Not with the light on. Switch it off first (${keyLabel('flashlight')}).`, duration: 3 });
       return;
     }
     p.enterLocker(spot);
@@ -150,7 +151,7 @@ export class HideSpots {
         position: face.clone().addScaledVector(out, -0.35), facing: out.clone(), eyeHeight: VENT_EYE,
       };
       const it = {
-        kind: 'vent', enterPrompt: 'Crawl into the vent', leavePrompt: 'W / S to crawl', active: true,
+        kind: 'vent', enterPrompt: 'Crawl into the vent', get leavePrompt() { return `${keyLabel('moveForward')} / ${keyLabel('moveBack')} to crawl`; }, active: true,
         position: new THREE.Vector3(face.x + out.x * 0.1, 0.6, face.z + out.z * 0.1), spot,
         interact: () => this.interactVent(spot),
       };
@@ -245,12 +246,12 @@ export class HideSpots {
       this.crawl = { pair, s: locker.end ? pair.len : 0, acc: 0 };
       const dir = locker.end ? -1 : 1; // look down the duct
       p.yaw = Math.atan2(-pair.d.x * dir, -pair.d.z * dir); p.pitch = 0;
-      if (!this.hints.vent) { this.hints.vent = true; msg('W / S to crawl. It cannot follow you in here, but it can hear the metal.'); }
+      if (!this.hints.vent) { this.hints.vent = true; msg(`${keyLabel('moveForward')} / ${keyLabel('moveBack')} to crawl. It cannot follow you in here, but it can hear the metal.`); }
       return;
     }
     if (!this.hints.breath) {
       this.hints.breath = true;
-      msg('Hold SPACE to hold your breath. It burns stamina; run out and you gasp.', 7);
+      msg(`Hold ${keyLabel('holdBreath')} to hold your breath. It burns stamina; run out and you gasp.`, 7);
     } else if (locker?.kind === 'table' && !this.hints.table) {
       this.hints.table = true; msg('Keep the light off down here.', 3);
     }

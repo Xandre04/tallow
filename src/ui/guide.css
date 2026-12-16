@@ -1,0 +1,35 @@
+/* Guide: tabbed How to play (src/ui/howto.js), gameplay tips + settings row (src/ui/tips.js). */
+.tallow-ui #screen-howto .panel.wide { width: min(980px, 94vw); }
+.tallow-ui #screen-howto .panel h2 { margin-bottom: .45em; }
+.tallow-ui .howto.guide { display: block; text-align: left; }
+.tallow-ui .guide-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 clamp(12px, 2.4vh, 22px); }
+.tallow-ui .guide-tab {
+  pointer-events: auto; cursor: pointer; font: 400 13px var(--serif); letter-spacing: .18em; text-transform: uppercase;
+  color: var(--dim); background: transparent; border: 0; border-bottom: 1px solid rgba(216, 210, 192, .12); padding: 6px 12px;
+  transition: color .2s, border-color .2s;
+}
+.tallow-ui .guide-tab:hover, .tallow-ui .guide-tab:focus-visible, .tallow-ui .guide-tab.pad-focus { color: var(--ink); outline: none; }
+.tallow-ui .guide-tab.on { color: var(--wax); border-bottom-color: rgba(226, 201, 138, .7); }
+.tallow-ui .guide-pages { min-height: min(390px, 56vh); }
+.tallow-ui .guide-page { display: none; grid-template-columns: 1fr 1fr; gap: clamp(16px, 3.6vw, 44px); }
+.tallow-ui .guide-page.on { display: grid; animation: guide-in .25s ease-out; }
+.tallow-ui .guide-page h3 { margin-top: .2em; }
+.tallow-ui .guide-page .col > h3 ~ h3 { margin-top: .9em; }
+.tallow-ui .howto.guide p, .tallow-ui .howto.guide li { font-size: clamp(13px, 1.95vh, 15.5px); line-height: 1.45; }
+.tallow-ui .howto.guide p { margin: 0 0 .6em; }
+.tallow-ui .howto.guide li { margin-bottom: .45em; }
+.tallow-ui .howto.guide .keys { margin: 0; }
+.tallow-ui .howto kbd, .tallow-ui .tip-key {
+  font: 12px var(--mono); color: var(--ink); padding: 0 5px; border: 1px solid rgba(216, 210, 192, .3);
+  background: rgba(255, 255, 255, .04); white-space: nowrap;
+}
+.tallow-ui .guide-foot { margin-top: 6px; font: italic 12px var(--serif); color: var(--faint); text-align: center; }
+@keyframes guide-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { .tallow-ui .guide-page { grid-template-columns: 1fr; } }
+
+.tallow-ui .settings .row.tips-reset { cursor: default; }
+.tallow-ui .settings .row.tips-reset .btn { justify-self: start; pointer-events: auto; }
+.tallow-ui .howto.guide .keys { gap: 4px 12px; }
+.tallow-ui .howto.guide .keys dt { padding: 2px 7px; }
+.tallow-ui .howto.guide .keys dd { font-size: clamp(13px, 1.8vh, 15px); }
+.tallow-ui .settings .row.tips-reset .btn { min-width: 0; font-size: 13px; padding: .5em 1.1em; border-color: rgba(216, 210, 192, .16); }
