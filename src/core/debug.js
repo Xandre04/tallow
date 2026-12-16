@@ -1,5 +1,6 @@
 // Debug hooks, enabled with ?debug=1. Used by the automated play-through tests.
 import * as actions from './actions.js';
+import { monsterView, monsterViewStop, monsterTop } from '../enemy/monsterDebug.js';
 export function installDebug(game) {
   if (!game.debugMode) return;
   const { grid } = game;
@@ -31,6 +32,10 @@ export function installDebug(game) {
     setDifficulty(id) { game.settings.set('difficulty', id); return { ...game.difficulty }; },
     enemyPhase(instant = true) { game.enemy.phase?.trigger(instant); return game.enemy.phase?.phase; },
     enemyInfo() { const e = game.enemy; return { phase: e.phase?.phase, blend: e.phase?.blend, busy: e.phase?.busy, melt: e.melt?.heat, mods: { ...e.brain.mods }, trails: e.trails?.info(), floor: game.world.getFloorType(e.position.x, e.position.z) }; },
+    // monster look-dev: monsterView(dist, {speed, sniff, alert, armsUp, reach, death}, {pitch, yaw}), monsterViewStop()
+    monsterView(dist, anim, opts) { return monsterView(game, dist, anim, opts); },
+    monsterViewStop() { monsterViewStop(game); },
+    monsterTop() { return monsterTop(game); },
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },

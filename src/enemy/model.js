@@ -34,6 +34,7 @@ function paint(geo, color, kind = 0) {
   for (let i = 0; i < n; i++) { col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; k[i] = kind; }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('kind', new THREE.BufferAttribute(k, 1));
+  geo.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1));
   return geo;
 }
 function place(geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
@@ -46,13 +47,14 @@ function place(geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
 function merge(list) {
   let nv = 0, ni = 0;
   for (const g of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), kind = new Float32Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), kind = new Float32Array(nv), glow = new Float32Array(nv);
   const idx = new Uint32Array(ni);
   let vo = 0, io = 0;
   for (const g of list) {
     const c = g.attributes.position.count;
     pos.set(g.attributes.position.array, vo * 3); nor.set(g.attributes.normal.array, vo * 3);
     col.set(g.attributes.color.array, vo * 3); kind.set(g.attributes.kind.array, vo);
+    if (g.attributes.glow) glow.set(g.attributes.glow.array, vo);
     if (g.index) { const a = g.index.array; for (let i = 0; i < a.length; i++) idx[io++] = a[i] + vo; }
     else for (let i = 0; i < c; i++) idx[io++] = i + vo;
     vo += c; g.dispose();
@@ -62,6 +64,7 @@ function merge(list) {
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   out.setAttribute('kind', new THREE.BufferAttribute(kind, 1));
+  out.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   return out;
 }
@@ -122,19 +125,24 @@ function blob(r, sx = 1, sy = 1, sz = 1, ws = 10, hs = 8) { const g = new THREE.
 // ------------------------------------------------------------------ material
 function makeMaterial() {
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0.0, // muted: pale wax read as bone-white under the flashlight
+    color: 0xffffff, vertexColors: true, roughness: 0.46, metalness: 0.0, // muted: pale wax read as bone-white under the flashlight
     emissive: new THREE.Color(0x1c1408), emissiveIntensity: 1.0,
   });
-  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 } };
+  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 } };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK;
+    sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uEmber = uniforms.uEmber; sh.uniforms.uEmberK = uniforms.uEmberK;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vEmber;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmber = glow;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nvarying float vEmber;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
-        totalEmissiveRadiance += uRim * uRimK * tallowRim * (0.6 + 0.4 * vColor.r * 2.0);`);
+        totalEmissiveRadiance += uRim * uRimK * tallowRim * (0.6 + 0.4 * vColor.r * 2.0);
+        // the ember inside it, seen through burnt-out eyes, the open mouth and thin wax between the ribs
+        totalEmissiveRadiance += uEmber * uEmberK * vEmber * vEmber;`);
   };
   mat.customProgramCacheKey = () => 'tallow-wax';
   return mat;
@@ -203,6 +211,10 @@ function prepAsset(src) {
   for (let i = 0; i < n; i++) { col[i * 3] = c ? c.getX(i) : 1; col[i * 3 + 1] = c ? c.getY(i) : 1; col[i * 3 + 2] = c ? c.getZ(i) : 1; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(n), 1));
+  // vertex-colour alpha is the ember-glow mask (eye sockets, mouth, the gaps between the ribs)
+  const glow = new Float32Array(n);
+  if (c && c.itemSize === 4) for (let i = 0; i < n; i++) glow[i] = c.getW(i);
+  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   if (src.index) g.setIndex(src.index.clone());
   if (!g.attributes.normal) g.computeVertexNormals();
   return g;
@@ -212,8 +224,9 @@ const kf = (rate, dt) => 1 - Math.exp(-rate * dt);
 const tr = (t, f, a) => Math.sin(t * f) * a + Math.sin(t * f * 1.7 + 1.3) * a * 0.6; // tremble
 
 // ------------------------------------------------------------------ the figure
-const HIP_Y = 1.27, THIGH = 0.66, SHIN = 0.62, UPPER = 0.68, FORE = 0.62;
-const CHEST_LEN = 0.86, STOOP = 0.5, NECK_LEN = 0.26;
+// too tall (~2.9 m upright, ~2.7 m stooped), arms that hang past the knees, a long neck (blender/tallow_man.py matches)
+const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.8, FORE = 0.76;
+const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.46, SH_X = 0.2, HIP_X = 0.09;
 
 export class TallowModel {
   constructor() {
@@ -224,8 +237,11 @@ export class TallowModel {
     this.parts = [];
     this.phase = 0; this.time = 0;
     this.moveBlend = 0; this.armBlend = 0; this.sniffBlend = 0; this.alertBlend = 0; this.deathBlend = 0; this.reachBlend = 0;
-    this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.75, chest: 1.4, neck: 0.9, head: -1.7, tilt: 0.7, shX: -2.3, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
-    this.twitch = { t: 1.5, z: 0, y: 0, x: 0, tz: 0, ty: 0, tx: 0, hold: 0 };
+    this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.85, chest: 1.25, neck: 1.35, head: -2.05, tilt: 0.6, shX: -2.2, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
+    this.runBlend = 0; this.breathT = 0;
+    const ch = () => ({ hz: 0, hy: 0, hx: 0, ch: 0, sh: [0, 0], el: [0, 0], wr: [0, 0] });
+    this.spasm = { t: 1.2, hold: 0, freeze: 0, tgt: ch(), cur: ch() };
+    this.listen = { t: 0, side: 0, roll: 0 };
     this.build();
   }
 
@@ -259,7 +275,7 @@ export class TallowModel {
     this.root.updateMatrixWorld(true);
     body.bind(new THREE.Skeleton(bones));
     // generous fixed bounds so culling stays right in every pose (crouched death pose included)
-    body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0.3), 2.2);
+    body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.3, 0.4), 2.6);
     this.body = body; this.parts = null;
     this.triangles = geo.index.count / 3;
   }
@@ -273,13 +289,13 @@ export class TallowModel {
     this.neck = new THREE.Bone(); this.neck.position.set(0, CHEST_LEN - 0.04, 0.03); this.chest.add(this.neck);
     this.head = new THREE.Bone(); this.head.position.set(0, NECK_LEN, 0); this.neck.add(this.head);
     this.arms = [1, -1].map((side) => {
-      const sh = new THREE.Bone(); sh.position.set(0.24 * side, CHEST_LEN - 0.1, -0.01); this.chest.add(sh);
+      const sh = new THREE.Bone(); sh.position.set(SH_X * side, CHEST_LEN - 0.1, -0.01); this.chest.add(sh);
       const el = new THREE.Bone(); el.position.y = -UPPER; sh.add(el);
       const wr = new THREE.Bone(); wr.position.y = -FORE; el.add(wr);
       return { side, sh, el, wr };
     });
     this.legs = [1, -1].map((side) => {
-      const th = new THREE.Bone(); th.position.set(0.11 * side, -0.02, 0); this.hips.add(th);
+      const th = new THREE.Bone(); th.position.set(HIP_X * side, -0.02, 0); this.hips.add(th);
       const kn = new THREE.Bone(); kn.position.y = -THIGH; th.add(kn);
       return { side, th, kn };
     });
@@ -491,84 +507,125 @@ export class TallowModel {
 
   /**
    * a: { speed m/s, sniff bool, armsUp 0..1, alert 0..1, reach bool, death 0..1, frozen }
+   * Walking it stalks (high, careful steps that snap forward and hang, arms swinging late and limp, head held
+   * still and forward like a heron's); in a chase it drops onto its long arms and lopes, claws raking the floor
+   * ahead of it, face up. Standing it breathes (an irregular, shuddering swell of the wax), twitches (a joint snaps
+   * to a new angle and holds), sometimes freezes mid-motion and then jumps on, and when it listens it cocks its
+   * head far over and holds it there, then snaps it to the other side.
    */
   update(dt, a) {
     this.time += dt;
-    const t = this.time;
+    const t = this.time, lerp = THREE.MathUtils.lerp, R = this.rng;
     const speed = a.speed || 0;
     this.moveBlend += (Math.min(1, speed / 1.4) - this.moveBlend) * kf(6, dt);
+    const runT = (a.alert || 0) > 0.75 ? THREE.MathUtils.smoothstep(speed, 1.6, 3.0) : 0;
+    this.runBlend += (runT - this.runBlend) * kf(runT > this.runBlend ? 5 : 2.5, dt);
     this.armBlend += ((a.armsUp || 0) - this.armBlend) * kf(a.armsUp ? 4 : 2, dt);
     this.sniffBlend += ((a.sniff ? 1 : 0) - this.sniffBlend) * kf(3, dt);
     this.alertBlend += ((a.alert || 0) - this.alertBlend) * kf(2, dt);
     this.reachBlend += ((a.reach ? 1 : 0) - this.reachBlend) * kf(6, dt);
     this.deathBlend += ((a.death || 0) - this.deathBlend) * kf(14, dt);
-    const mv = this.moveBlend, arm = this.armBlend, sn = this.sniffBlend, al = this.alertBlend, D = this.deathBlend, re = this.reachBlend;
+    const mv = this.moveBlend, run = this.runBlend, arm = this.armBlend, sn = this.sniffBlend, al = this.alertBlend, D = this.deathBlend, re = this.reachBlend;
+    const stalk = mv * (1 - run), rear = arm * (1 - run);
+    const agit = Math.max(al, sn);
 
-    // gait phase: long legs, ~1.9 m per cycle
-    this.phase += speed * dt * (Math.PI * 2 / 1.9);
+    // gait: long stalking strides; in the lope a longer cycle. The stalk's steps snap forward then hang.
+    const stride = lerp(2.1, 2.9, run);
+    const warp = 1 + 0.65 * stalk * Math.sin(this.phase * 2 - 0.6);
+    this.phase += speed * dt * (Math.PI * 2 / stride) * Math.max(0.2, warp);
     const ph = this.phase;
-    // lurch: the right leg drags (shorter, late swing); the step on it dips the whole body
-    const phL = ph, phR = ph + Math.PI + 0.35 * Math.sin(ph);
+    // the right leg drags (shorter, late swing); its step dips the whole body
+    const phL = ph, phR = ph + Math.PI + 0.35 * Math.sin(ph) * (1 - run);
     const sL = Math.sin(phL), sR = Math.sin(phR);
-    const ampL = 0.5, ampR = 0.32;
-    const crouch = 0.12 + 0.1 * sn;
+    const ampL = lerp(0.52, 0.7, run), ampR = lerp(0.34, 0.66, run);
+    const crouch = 0.1 + 0.12 * sn + 0.5 * run + 0.06 * rear;
+    const lift = lerp(1.2, 0.9, run);                                   // high, careful knee lift when stalking
     const L = this.legs[0], Rr = this.legs[1];
     L.th.rotation.x = -ampL * mv * sL - crouch;
-    L.kn.rotation.x = crouch * 1.6 + 0.85 * mv * Math.max(0, Math.cos(phL));
+    L.kn.rotation.x = crouch * 1.7 + lift * mv * Math.max(0, Math.cos(phL));
     Rr.th.rotation.x = -ampR * mv * sR - crouch;
-    Rr.kn.rotation.x = crouch * 1.6 + 0.55 * mv * Math.max(0, Math.cos(phR));
-    L.th.rotation.z = 0.04; Rr.th.rotation.z = -0.07 - 0.05 * mv; // knock-kneed drag
-    const lurch = Math.pow(Math.max(0, Math.sin(phR - 0.4)), 6) * mv;
-    this.hips.position.y = HIP_Y - 0.03 - crouch * 0.12 - 0.045 * mv * Math.abs(Math.cos(ph)) - 0.06 * lurch;
-    this.hips.rotation.z = 0.06 * mv * Math.sin(ph) - 0.05 * lurch;
+    Rr.kn.rotation.x = crouch * 1.7 + lift * 0.6 * mv * Math.max(0, Math.cos(phR));
+    L.th.rotation.z = 0.04; Rr.th.rotation.z = -0.07 - 0.05 * stalk; // knock-kneed drag
+    const lurch = Math.pow(Math.max(0, Math.sin(phR - 0.4)), 6) * stalk;
+    const drop = THIGH * (1 - Math.cos(crouch)) + SHIN * (1 - Math.cos(crouch * 0.7));
+    this.hips.position.y = HIP_Y - 0.03 - drop - 0.045 * mv * Math.abs(Math.cos(ph)) - 0.07 * lurch + 0.05 * run * Math.sin(ph * 2);
+    this.hips.rotation.z = 0.06 * mv * Math.sin(ph) * (1 - run) - 0.05 * lurch;
     this.hips.rotation.y = 0.08 * mv * Math.sin(ph);
-    // torso: stooped, deeper when sniffing, lurches forward on the dragging step, breathing
-    const breathe = Math.sin(t * 1.3) * 0.015;
-    const stoop = STOOP + 0.3 * sn + 0.12 * lurch + 0.1 * mv * al + breathe;
-    this.chest.rotation.x = stoop;
-    this.chest.rotation.z = 0.07 - 0.04 * mv * Math.sin(ph) + 0.08 * lurch;
-    this.chest.rotation.y = -0.1 * mv * Math.sin(ph);
 
-    // head: hanging forward, constant unsettling tilt, sudden twitches
-    const tw = this.twitch;
-    tw.t -= dt;
-    if (tw.t <= 0) {
-      const R = this.rng;
-      const agitated = Math.max(al, sn);
-      tw.t = (agitated > 0.4 ? 0.35 : 1.0) + R() * (agitated > 0.4 ? 1.0 : 2.6);
-      tw.tz = (R() - 0.5) * (0.6 + 0.6 * agitated); tw.ty = (R() - 0.5) * (0.7 + 0.5 * agitated); tw.tx = (R() - 0.5) * 0.35;
-      tw.hold = 0.15 + R() * 0.5;
+    // spasms: one joint at a time snaps to a new angle, holds, and slowly lets go
+    const S = this.spasm;
+    S.t -= dt;
+    if (S.t <= 0 && D < 0.01) {
+      S.t = (agit > 0.4 ? 0.3 : 0.7) + R() * (agit > 0.4 ? 1.1 : 2.6);
+      const k = Math.floor(R() * 7), sd = R() < 0.5 ? 0 : 1, sg = R() < 0.5 ? -1 : 1;
+      if (k <= 1) { S.tgt.hz = sg * (0.35 + 0.45 * R()); S.tgt.hy = (R() - 0.5) * 0.9; S.tgt.hx = (R() - 0.5) * 0.4; }
+      else if (k === 2) S.tgt.sh[sd] = 0.25 + 0.3 * R();
+      else if (k === 3) S.tgt.el[sd] = -(0.35 + 0.5 * R());
+      else if (k === 4) S.tgt.wr[sd] = -(0.5 + 0.5 * R());
+      else if (k === 5) S.tgt.ch = sg * (0.08 + 0.12 * R());
+      else if (run < 0.2) S.freeze = 0.25 + R() * 0.7;                     // stops dead, then jumps on
+      S.hold = 0.12 + R() * 0.5;
     }
-    tw.hold -= dt;
-    const snap = tw.hold > 0 ? kf(28, dt) : kf(1.5, dt);
-    if (tw.hold <= 0) { tw.tz *= 1 - kf(1.2, dt); tw.ty *= 1 - kf(1.2, dt); tw.tx *= 1 - kf(1.2, dt); }
-    tw.z += (tw.tz - tw.z) * snap; tw.y += (tw.ty - tw.y) * snap; tw.x += (tw.tx - tw.x) * snap;
-    const sniffJerk = sn * (Math.sin(t * 2.2) > 0.3 ? Math.sin(t * 22) * 0.06 : 0);
-    const sweep = sn * Math.sin(t * 1.1) * 0.7;
-    this.neck.rotation.x = 0.62 + 0.3 * sn - 0.2 * arm + tw.x * 0.5;
-    this.neck.rotation.y = sweep * 0.5;
-    this.head.rotation.x = -0.62 + 0.15 * sn + sniffJerk + tw.x * 0.5 - 0.15 * arm;
-    this.head.rotation.y = tw.y + sweep * 0.6;
-    this.head.rotation.z = 0.32 + tw.z + 0.1 * Math.sin(t * 0.7);
+    S.hold -= dt;
+    const snap = kf(30, dt), rel = S.hold > 0 ? 0 : kf(1.3, dt);
+    for (const k of ['hz', 'hy', 'hx', 'ch']) { S.tgt[k] *= 1 - rel; S.cur[k] += (S.tgt[k] - S.cur[k]) * snap; }
+    for (const k of ['sh', 'el', 'wr']) for (let i = 0; i < 2; i++) { S.tgt[k][i] *= 1 - rel; S.cur[k][i] += (S.tgt[k][i] - S.cur[k][i]) * snap; }
+    const C = S.cur;
+    if (S.freeze > 0) S.freeze -= dt;
+    const frozen = S.freeze > 0 && D < 0.01;
 
-    // arms: dangling sway when walking, rising toward the prey when chasing, reaching for a locker door
+    // breathing: a slow swell of the ribs, a held beat, a shuddering let-out, a pause. Faster when agitated.
+    this.breathT += dt / lerp(4.2, 1.7, agit);
+    const bp = this.breathT % 1, sm = (x) => x * x * (3 - 2 * x);
+    const breath = bp < 0.42 ? sm(bp / 0.42) : bp < 0.58 ? 1 : bp < 0.82 ? (1 - sm((bp - 0.58) / 0.24)) * (1 + 0.12 * Math.sin(t * 43)) : 0;
+
+    // torso: stooped, folding forward into the lope, rearing up when it threatens
+    const stoop = STOOP + 0.25 * sn + 0.12 * lurch + 0.62 * run + 0.05 * mv * al - 0.12 * rear + 0.035 * breath;
+    this.chest.rotation.x = stoop + 0.07 * run * Math.sin(ph * 2 + 0.5);
+    this.chest.rotation.z = 0.07 * (1 - run) - 0.04 * stalk * Math.sin(ph) + 0.08 * lurch + C.ch;
+    this.chest.rotation.y = -0.1 * stalk * Math.sin(ph) + 0.14 * run * Math.sin(ph);
+    const bx = 1 + 0.045 * breath, by = 1 - 0.01 * breath, bz = 1 + 0.06 * breath;
+    this.chest.scale.set(bx, by, bz);
+    this.neck.scale.set(1 / bx, 1 / by, 1 / bz);                         // only the ribs swell
+
+    // head: the neck juts forward like a vulture's; the head is cocked back up so the face looks ahead.
+    // Listening: the head lowers and tips far over to one side, holds, then snaps to the other.
+    const ls = this.listen;
+    ls.t -= dt;
+    if (ls.t <= 0) { ls.t = 0.9 + R() * 2.2; ls.side = sn > 0.3 ? -Math.sign(ls.roll || 1) * (0.55 + 0.35 * R()) : 0; }
+    ls.roll += (ls.side - ls.roll) * kf(sn > 0.3 ? 16 : 3, dt);
+    const look = lerp(lerp(0.28, 0.6, sn), -0.08, run) - 0.1 * rear;          // world pitch of the face (+ = down)
+    if (!frozen) {
+      const nx = lerp(0.5 + 0.2 * sn - 0.1 * rear, -0.25, run);
+      this.neck.rotation.x = nx + C.hx * 0.4;
+      this.neck.rotation.y = sn * Math.sin(t * 0.6) * 0.2;
+      this.head.rotation.x = look - stoop - nx + C.hx * 0.6 + sn * (Math.sin(t * 2.2) > 0.4 ? Math.sin(t * 24) * 0.05 : 0);
+      this.head.rotation.y = C.hy + sn * Math.sin(t * 0.37) * 0.25;
+      this.head.rotation.z = lerp(0.22 + 0.08 * Math.sin(t * 0.7), 0, sn) + ls.roll + C.hz + 0.015 * Math.sin(t * 31) * agit;
+    }
+
+    // arms: hanging past the knees and swinging late and limp; in the lope they reach out ahead and rake the
+    // floor in turn; rearing, they lift out wide; at a locker they reach for the door
     for (const am of this.arms) {
-      const s = am.side, swing = Math.sin(ph + (s > 0 ? Math.PI : 0));
-      const dangle = 0.28 * mv * swing + 0.03 * Math.sin(t * 1.7 + s);
-      const reachPose = -1.35 + 0.18 * Math.sin(ph * 1 + s) * mv + 0.05 * Math.sin(t * 9 + s * 2);
-      let shx = -stoop + THREE.MathUtils.lerp(dangle + 0.05, reachPose + stoop * 0.6, arm);
-      shx = THREE.MathUtils.lerp(shx, -1.1 - (s > 0 ? 0.2 : 0), re);
-      am.sh.rotation.x = shx;
-      am.sh.rotation.z = s * (0.1 + 0.12 * arm + 0.04 * sn);
-      am.el.rotation.x = -0.15 - 0.1 * mv * Math.max(0, swing) - 0.25 * arm;
-      am.wr.rotation.x = -0.1 - 0.25 * arm + 0.05 * Math.sin(t * 2.3 + s);
-      am.wr.rotation.z = -s * 0.15 * arm;
+      const s = am.side, i = s > 0 ? 0 : 1;
+      const lag = Math.sin(ph + (s > 0 ? Math.PI : 0) - 1.0);
+      const hang = 0.2 * stalk * lag + 0.03 * Math.sin(t * 1.3 + s * 2) + 0.05 * sn;
+      const gp = ph + (s > 0 ? 0 : 2.4);
+      const gal = 0.6 + 0.6 * Math.sin(gp);
+      const up = 1.75 + 0.1 * Math.sin(t * 1.9 + s) + 0.04 * Math.sin(t * 11 + s * 2);
+      let wa = lerp(hang, gal, run); wa = lerp(wa, up, rear); wa = lerp(wa, 1.25, re);
+      if (frozen && i === 0) continue;                                      // one arm hangs in the air while it is stopped
+      am.sh.rotation.x = -stoop - wa - C.sh[i] * 0.3;
+      am.sh.rotation.z = s * (0.06 + 0.5 * rear + 0.1 * run + 0.04 * sn + C.sh[i]);
+      am.el.rotation.x = -0.12 - 0.1 * stalk * Math.max(0, lag) - 0.5 * run * Math.max(0, Math.cos(gp)) - 0.35 * rear - 0.55 * re + C.el[i];
+      am.wr.rotation.x = -0.12 - 0.35 * rear - 0.3 * run * Math.max(0, -Math.sin(gp)) + 0.05 * Math.sin(t * 2.3 + s) + C.wr[i];
+      am.wr.rotation.z = -s * 0.15 * rear;
     }
 
-    // death: it has crawled over the fallen player: deep crouch, torso thrown forward, neck hanging down,
-    // the empty face turned toward the camera, both claws reaching past the view. Trembling.
+    // death: it has crawled over the fallen player: deep crouch, torso thrown forward, the long neck hanging down
+    // so the face hangs right in front of the camera, both claws reaching past the view. Trembling.
     if (D > 0.001) {
-      const lerp = THREE.MathUtils.lerp, P = this.deathPose;
+      const P = this.deathPose;
       for (const lg of this.legs) { lg.th.rotation.x = lerp(lg.th.rotation.x, P.thigh, D); lg.kn.rotation.x = lerp(lg.kn.rotation.x, P.knee, D); lg.th.rotation.z = lerp(lg.th.rotation.z, 0.35 * lg.side, D); }
       this.hips.position.y = lerp(this.hips.position.y, P.hipY, D);
       this.hips.rotation.z = lerp(this.hips.rotation.z, 0, D); this.hips.rotation.y = lerp(this.hips.rotation.y, 0, D);
@@ -593,12 +650,14 @@ export class TallowModel {
       }
     } else for (const am of this.arms) am.sh.rotation.y = 0;
     // close to a flashlight the pale wax blows out; darken it during the death frame
-    this.material.color.setScalar(0.5 * (1 - 0.55 * D)); // muted wax; darker still in the death frame so the flashlight does not wash it out
+    this.material.color.setScalar(0.32 * (1 - 0.45 * D)); // muted wax; darker still in the death frame so the flashlight does not wash it out
 
-    // flames flare when agitated
+    // flames flare when agitated; the ember inside smoulders, flickers and brightens with them
     const fu = this.flameMat.uniforms;
     fu.uTime.value = t;
     fu.uIntensity.value = 0.85 + 0.35 * al + 0.7 * D;
-    this.material.userData.uniforms.uRimK.value = 0.3 + 0.2 * al + 0.5 * D;
+    const mu = this.material.userData.uniforms;
+    mu.uRimK.value = 0.3 + 0.2 * al + 0.5 * D;
+    mu.uEmberK.value = (0.55 + 0.45 * al + 0.8 * D + 0.25 * breath) * (0.82 + 0.1 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 17.1 + 1.3));
   }
 }

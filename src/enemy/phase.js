@@ -114,6 +114,8 @@ export class EnemyPhase {
     g2.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g2.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sIdx, 4));
     g2.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
+    const G = geo.attributes.glow;                       // ember mask (model.js); keep it so the copy matches
+    if (G) { const gl = new Float32Array(n); for (const [v, j] of remap) gl[j] = G.getX(v); g2.setAttribute('glow', new THREE.BufferAttribute(gl, 1)); }
     g2.setIndex(tri);
     this.extraArms = m.arms.map((a) => {
       const sh = new THREE.Bone(), el = new THREE.Bone(), wr = new THREE.Bone();

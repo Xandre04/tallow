@@ -8,8 +8,9 @@ You are a salvage diver-turned-urban-explorer who slipped into the sealed sub-le
 a candle works closed in 1931 after its night shift vanished. The street gate slams behind you. The only way out is the
 old **freight lift**, and its fuse panel is empty. Find **5 fuses**, carry them to the lift, and leave.
 
-Something still works the night shift. **The Tallow Man**: a tall, stooped figure of grey-yellow rendered wax, faceless,
-with blackened wicks sprouting from its shoulders and back like quills. It is **blind**. It hunts by **sound** and is
+Something still works the night shift. **The Tallow Man**: a far too tall, stooped figure of grey-yellow rendered wax
+(arms hanging past its knees, a long vulture neck), the face of a man sinking into the wax with the jaw hanging far too
+low, a crown of burning wicks on its skull, and blackened wicks sprouting from its shoulders and back like quills. It is **blind**. It hunts by **sound** and is
 **drawn to light** (the factory rendered it into candles; light is how it finds what is its own).
 Core tension: the flashlight is how you see, and how it sees you.
 
@@ -119,7 +120,7 @@ Noise radii per step: crouch 2 m, walk 7 m, sprint 18 m.
 - `update(dt)` flicker, light pool, pickup bob/rotation.
 
 ### Enemy — `src/enemy/enemy.js` (+ files in `src/enemy/`)
-`new Enemy(game)`; `async init()` builds the procedural Tallow Man mesh (about 2.4 m tall, thin, stooped, long arms,
+`new Enemy(game)`; `async init()` builds the procedural Tallow Man mesh (about 2.9 m upright, ~2.7 m stooped, thin, arms to the knees,
 wick spines with tiny flickering flame sprites, slightly translucent waxy material, `MeshStandardMaterial` with
 emissive tint is fine) at the `M` cell. Animate procedurally (walk cycle via limb rotation, head twitch).
 - Fields: `position` Vector3, `state`, `awareness` 0..1, `distanceToPlayer`, `enabled` (debug can turn off), `mesh`.
