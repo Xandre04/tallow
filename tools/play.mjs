@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errors = [];
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errors.push(`[${m.type()}] ${m.text()}`); });
 page.on('pageerror', e => errors.push('[pageerror] ' + e.message));
-if (opts.quality) await page.addInitScript(q => localStorage.setItem('tallow.settings.v1', JSON.stringify({ quality: q })), opts.quality);
+await page.addInitScript(q => localStorage.setItem('tallow.settings.v1', JSON.stringify({ quality: q || 'medium', playIntro: false })), opts.quality); // the bot skips the intro
 await page.goto('http://localhost:8080/?debug=1');
 await page.waitForFunction(() => window.__game && document.querySelector('#btn-play'), null, { timeout: 30000 });
 await page.screenshot({ path: dir + '/00-menu.jpg', type: 'jpeg' });
