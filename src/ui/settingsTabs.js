@@ -14,7 +14,7 @@ export const TABS = [
 // setting key (input id without 'set-') or element id -> [tab, order inside the tab]
 export const TAB_OF = {
   difficulty: ['game', 10], playIntro: ['game', 20], showTimer: ['game', 30], sensitivity: ['game', 40], invertY: ['game', 50],
-  volume: ['audio', 10], musicVolume: ['audio', 20],
+  volume: ['audio', 10], musicVolume: ['audio', 20], micEnabled: ['audio', 30], micSensitivity: ['audio', 40],
   quality: ['video', 10], brightness: ['video', 20], 'brightness-calibrate': ['video', 25], showFps: ['video', 30],
   padSensitivity: ['controls', 10], padInvertY: ['controls', 20], touchControls: ['controls', 30], 'controls-panel': ['controls', 90],
   captions: ['accessibility', 10], cameraShake: ['accessibility', 20],

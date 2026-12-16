@@ -44,6 +44,7 @@ const PAGES = [
         <li><b>Under tables</b>, but only in the dark. Switch the light on down there and you give yourself away.</li>
         <li><b>Wall vents</b>: crawl in and through to the other end (${k('moveForward')} / ${k('moveBack')}). It cannot follow, but it hears the metal.</li>
         <li>When it comes close, hold your breath ${k('holdBreath')}. It burns stamina; run out and you gasp.</li>
+        <li>With the microphone on (Settings, Audio), it hears you too. Keep your voice down.</li>
       </ul>
     </div>
     <div class="col">

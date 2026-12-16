@@ -308,3 +308,10 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - Death cause is inferred from recent events (src/ui/deathReport.js): hidden at death -> gasp within 10 s / hid while it was chasing ("it watched you climb in") / held breath recently ("it checked anyway") / otherwise "heard you breathing"; in the open -> chase younger than 2.5 s ("walked into it") / flashlight on / out of stamina / plain "chased down". Tips rotate per cause (index kept in localStorage 'tallow.deathTip.v1'); key names come from input.promptLabel so rebinding is respected.
 - Room names come from hand-drawn cell rectangles over the current map (src/core/regions.js), names taken from the floor zones (Packing Room, Stock Room, Pump Room, Service Tunnel, Boiler House, Lift Landing...) plus invented ones for the other rooms; uncovered cells are "Corridor".
 - Pause "Restart run" / "Return to the wax press" use an inline confirm inside the pause panel rather than a new screen, so ui.js's screen logic is untouched. Level.restore(fromPause) now also accepts the paused state when called with true; the death button still calls restore() with no argument.
+
+## Microphone hearing (opt-in)
+- Off by default and asked for only when the player ticks it, so nobody gets a permission prompt they did not ask for.
+- Only the RMS level is read (AnalyserNode, not routed to the speakers); nothing is recorded or sent.
+- An adaptive noise floor plus a margin decides what counts, so fans and room hum don't. echoCancellation is on so the
+  game's own speaker output is mostly ignored. Radius 3 m (just over the threshold) to 22 m (shouting).
+- Talking while hidden in a locker or under a table counts like a gasp (gives the spot away if it is close); in a vent it only draws it.

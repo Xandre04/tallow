@@ -32,6 +32,7 @@ import { Calibration } from './ui/calibration.js';
 import { SettingsTabs } from './ui/settingsTabs.js';
 import { HowTo } from './ui/howto.js';
 import { Tips } from './ui/tips.js';
+import { Mic } from './audio/mic.js';
 import { installFlow } from './ui/flow.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
@@ -135,6 +136,7 @@ async function boot() {
   game.howto = new HowTo(game); game.howto.init(); game.tips = new Tips(game); game.tips.init(); // guide: How to play pages, first-time tips
   // settings: brightness (+ first-launch calibration screen), then tabs (after every module has added its rows)
   game.brightness = new Brightness(game); game.calibration = new Calibration(game); game.calibration.init(); game.settingsTabs = new SettingsTabs(game);
+  game.mic = new Mic(game); game.mic.init(); // opt-in microphone: your voice is a noise it hears
   installFlow(game); // New run panel (difficulty), death screen details, pause restart / wax press
   installDebug(game);
 
@@ -197,6 +199,7 @@ async function boot() {
       const d = game.enemy.distanceToPlayer ?? 99;
       const target = game.state === 'playing' ? THREE.MathUtils.clamp(1 - (d - 2) / 14, 0, 1) * (game.enemy.state === 'chase' ? 1 : 0.6) : (game.state === 'dead' ? 1 : 0);
       game.fear = THREE.MathUtils.lerp(game.fear || 0, target, 1 - Math.exp(-dt * 2));
+      game.mic.update(dt);
       game.intro.update(dt);
       game.whispers.update(dt);
       game.audio.update(dt);

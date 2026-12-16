@@ -26,6 +26,7 @@ export function installDebug(game) {
     enemyOff() { game.enemy.enabled = false; },
     enemyOn() { game.enemy.enabled = true; },
     hide(kind = 'locker', i = 0) { return game.world.hideSpots?.debugEnter(kind, i); }, // 'locker' | 'table' | 'vent'
+    micLevel(db = null) { game.mic.fake = db; return game.mic && { db: game.mic.db, floor: game.mic.floor, loud: game.mic.loud }; },
     hideInfo() { return game.world.hideSpots?.debugInfo(); },
     holdBreath(on = true) { if (on) game.input.keys.add('Space'); else game.input.keys.delete('Space'); },
     doors() { return game.world.doors?.debugInfo(); },

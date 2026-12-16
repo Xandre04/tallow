@@ -110,7 +110,7 @@ export class Brain {
     const r = radius * (los ? 1 : 0.5) * (los ? 1 : this.grid.doorMuffle?.(x, z, this.pos.x, this.pos.z) ?? 1) * this.mods.hearing; // closed doors muffle
     if (d > r || r <= 0) return;
     const p = this.game.player;
-    if (source === 'gasp' && gaspGivesAway(p, d, r)) { exposeHidden(this, p.hiddenIn); return; }
+    if ((source === 'gasp' || source === 'voice') && gaspGivesAway(p, d, r)) { exposeHidden(this, p.hiddenIn); return; }
     const playerBased = p && !p.isHidden && Math.hypot(p.position.x - x, p.position.z - z) < 2.5 && source !== 'world';
     const cool = this.cooldown > 0 ? 0.4 : 1;
     const amt = (0.1 + 0.25 * (1 - d / r)) * cool;

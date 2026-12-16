@@ -96,6 +96,9 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
   patrol and smashes them down when it is chasing you.
 - **Hiding**: lockers, under tables (light off) and wall vents that crawl through to another room. Hold **Space** while
   hidden to hold your breath; run out and you gasp.
+- **Microphone (optional)**: turn it on in Settings → Audio and your real voice becomes a sound in the level. A whisper
+  carries a few metres, a scream carries across the floor, and talking in a locker with it close by gives you away.
+  The mic is only measured for loudness in your browser; nothing is recorded or sent. Headphones work best.
 - **Puzzles**: a valve sequence in the boiler room (the order is chalked on a tunnel wall) and a keypad cage whose code is
   in a note. Fuse and battery spots change every run.
 - **Wax presses** save your progress (3 uses per run); after death you can return to the last press. The save covers items, doors, effigies, notes, lamps, sanity, the monster's form and scares (achievements and the run timer are never rolled back).
@@ -164,7 +167,7 @@ src/world/            level geometry (merged per region), canvas textures, props
 src/enemy/            brain.js (senses, awareness, patrol/investigate/chase/search state machine; no three.js),
                       model.js (procedural skinned wax figure + animation), enemy.js (glue)
 src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heartbeat, positional enemy voice (HRTF),
-                      reverb, one-shot effects
+                      reverb, one-shot effects; mic.js: opt-in microphone hearing
 src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
 src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge (spacing rules)
 src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
