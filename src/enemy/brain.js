@@ -343,6 +343,7 @@ export class Brain {
 
   // ---------------------------------------------------------------- goal selection
   pickPatrolGoal() {
+    if (this.director?.pickPatrolGoal()) return; // pacing (director.js): hunt / relief goals
     const p = this.game.player, pp = p ? p.position : this.pos;
     let cands = this.waypoints.filter(w => Math.hypot(w.x - this.pos.x, w.z - this.pos.z) > 4 && !this.recent.includes(w));
     if (!cands.length) cands = this.waypoints.slice();

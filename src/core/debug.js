@@ -36,6 +36,7 @@ export function installDebug(game) {
     monsterView(dist, anim, opts) { return monsterView(game, dist, anim, opts); },
     monsterViewStop() { monsterViewStop(game); },
     monsterTop() { return monsterTop(game); },
+    director(opts) { return game.enemy.director?.debug(opts); }, // pacing: {hunt|relief|drift|lure|off|on: true} -> info
     enemyTo(cx, cz) { const w = grid.cellToWorld(cx, cz); game.enemy.position.set(w.x, 0, w.z); game.enemy.path = null; },
     // Controls: game.debug.controls.bindKey('interact', 0, 'KeyG'), .getKeys('interact'), .resetBindings(), .state()
     controls: { ...actions, state: () => ({ touchMode: game.input.touchMode, lastDevice: game.input.lastDevice, locked: game.input.locked, pad: game.input.pads.connected, move: game.input.moveVector(), held: [...game.input.keys] }) },
