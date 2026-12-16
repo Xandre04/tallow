@@ -144,6 +144,11 @@ export class PostFX {
   applyQuality() {
     const q = QUALITY[this.game.settings.quality] || QUALITY.medium;
     this.enabled = q.post !== false;
+    // MSAA for the scene pass: the composer's targets otherwise have none, so thin geometry (locker louvres, trims,
+    // pipes) shimmers and flickers as you move. Only the first target is rendered into by the scene pass.
+    const samples = q.msaa ?? 4;
+    const rt = this.composer?.renderTarget1;
+    if (rt && rt.samples !== samples) { rt.samples = samples; rt.dispose(); this.composer.renderTarget2.samples = samples; this.composer.renderTarget2.dispose(); }
   }
 
   scare(kind) {

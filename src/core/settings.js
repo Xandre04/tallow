@@ -23,6 +23,6 @@ export class Settings {
 // Per-quality render parameters. Everyone reads from here instead of branching on the string.
 export const QUALITY = {
   low:    { pixelRatio: 0.75, shadows: false, shadowMapSize: 256,  post: false, lampLights: 3, fogFar: 26, antialias: false },
-  medium: { pixelRatio: 1.0,  shadows: true,  shadowMapSize: 512,  post: true,  lampLights: 5, fogFar: 32, antialias: false },
-  high:   { pixelRatio: 1.5,  shadows: true,  shadowMapSize: 1024, post: true,  lampLights: 7, fogFar: 38, antialias: true },
+  medium: { pixelRatio: 1.0,  shadows: true,  shadowMapSize: 512,  post: true,  lampLights: 5, fogFar: 32, antialias: false, msaa: 4 },
+  high:   { pixelRatio: 1.5,  shadows: true,  shadowMapSize: 1024, post: true,  lampLights: 7, fogFar: 38, antialias: true, msaa: 4 },
 };

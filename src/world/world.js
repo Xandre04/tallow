@@ -393,14 +393,16 @@ export class World {
     const lm = this.models?.locker || {};
     const doorGeo = lm.LockerDoor ? mergeInto([[lm.LockerDoor, new THREE.Matrix4()]]) : mergeInto(lockerDoorGeometry());
     this.lockerDoors = new THREE.InstancedMesh(doorGeo, this.mats.metal, cells.length * 3);
-    this.lockerDoors.castShadow = true; this.lockerDoors.receiveShadow = true; this.lockerDoors.frustumCulled = false;
+    this.lockerDoors.castShadow = false; this.lockerDoors.receiveShadow = true; // thin trims self-shadowing = flickering acne this.lockerDoors.frustumCulled = false;
     this.lockerDoors.name = 'locker-doors';
     const doorRng = makeRng(77);
     cells.forEach((c, i) => {
       const [dx, dz] = DIRS[c.dir < 0 ? 1 : c.dir];
       const w = grid.cellToWorld(c.x, c.z);
       const bx = w.x + dx * T / 2, bz = w.z + dz * T / 2;
-      const Mb = mat(bx, 0, bz, 0, Math.atan2(dx, dz));
+      // 0.5 % narrower than the 3 m cell: where a bank sits in a corner its outer side panel would otherwise lie exactly
+      // in the plane of the neighbouring wall face and z-fight (flicker) with it
+      const Mb = mat(bx, 0, bz, 0, Math.atan2(dx, dz)).multiply(new THREE.Matrix4().makeScale(0.995, 1, 1));
       for (const lx of [-1, 0, 1]) {
         if (lm.LockerBody) add('metal', lm.LockerBody, Mb.clone().multiply(new THREE.Matrix4().makeTranslation(lx, 0, 0)));
         else lockerBody(add, Mb, lx);

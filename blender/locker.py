@@ -66,14 +66,14 @@ for sx in (-0.5 + T / 2, 0.5 - T / 2):
     for i in range(5):
         parts.append(cube('svent', sx + (0.01 if sx > 0 else -0.01), 1.9 + i * 0.035, -D / 2, 0.01, 0.012, 0.22, rot_x=0, bevel=0.002))
 parts.append(cube('top', 0, H - T / 2, -D / 2, 1.0, T, D))
-parts.append(cube('cap', 0, H + 0.01, -D / 2 + 0.01, 1.03, 0.02, D + 0.04, bevel=0.008, segs=2))   # rolled top lip
+parts.append(cube('cap', 0, H + 0.01, -D / 2 + 0.01, 1.0, 0.02, D + 0.04, bevel=0.008, segs=2))   # rolled top lip (exactly 1 m: neighbours' caps must not overlap)
 parts.append(cube('plinth', 0, 0.05, -D / 2, 1.0, 0.1, D))
 parts.append(cube('kick', 0, 0.05, -0.03, 0.98, 0.1, 0.02, bevel=0.004))
 parts.append(cube('shelf', 0, 1.85, -D + 0.12, 0.92, 0.02, 0.22))
 parts.append(cube('shelflip', 0, 1.835, -D + 0.235, 0.92, 0.05, 0.01, bevel=0.003))
 parts.append(cube('header', 0, 2.08, -0.012, 1.0, 0.07, 0.024))
 for sx in (-0.48, 0.48):  # door jambs
-    parts.append(cube('jamb', sx, 1.06, -0.012, 0.04, 2.0, 0.024))
+    parts.append(cube('jamb', sx, 1.0525, -0.012, 0.04, 1.985, 0.024))  # stops under the header (no coplanar overlap)
 # coat hooks
 for hx in (-0.2, 0.2):
     parts.append(cube('hook', hx, 1.72, -D + 0.06, 0.015, 0.015, 0.08, bevel=0.003))
@@ -82,13 +82,13 @@ body = finish(parts, 'LockerBody')
 # ------------------------------------------------------------------ door (hinge at x = 0)
 W, Td = 0.94, 0.022
 dp = []
-dp.append(cube('stileL', 0.06, 1.07, 0, 0.12, 1.94, Td))
-dp.append(cube('stileR', W - 0.06, 1.07, 0, 0.12, 1.94, Td))
-dp.append(cube('railB', W / 2, 0.19, 0, W - 0.24, 0.18, Td))
-dp.append(cube('railM', W / 2, 0.98, 0, W - 0.24, 0.98, Td))           # middle panel 0.49..1.47
-dp.append(cube('railT', W / 2, 1.94, 0, W - 0.24, 0.2, Td))
+dp.append(cube('stileL', 0.06, 1.07, 0, 0.12, 1.94, Td, bevel=0))
+dp.append(cube('stileR', W - 0.06, 1.07, 0, 0.12, 1.94, Td, bevel=0))
+dp.append(cube('railB', W / 2, 0.19, 0, W - 0.24, 0.18, Td, bevel=0))
+dp.append(cube('railM', W / 2, 0.98, 0, W - 0.24, 0.98, Td, bevel=0))           # middle panel 0.49..1.47
+dp.append(cube('railT', W / 2, 1.94, 0, W - 0.24, 0.2, Td, bevel=0))
 # recessed panel border on the middle panel (raised frame)
-for (x, y, sx, sy) in ((W / 2, 1.43, W - 0.3, 0.02), (W / 2, 0.53, W - 0.3, 0.02), (0.15, 0.98, 0.02, 0.92), (W - 0.15, 0.98, 0.02, 0.92)):
+for (x, y, sx, sy) in ((W / 2, 1.43, W - 0.3, 0.02), (W / 2, 0.53, W - 0.3, 0.02), (0.15, 0.98, 0.02, 0.88), (W - 0.15, 0.98, 0.02, 0.88)):  # verticals stop short of the horizontals
     dp.append(cube('trim', x, y, 0.014, sx, sy, 0.008, bevel=0.003))
 # eye-level louvers: angled slats, gaps ~3 cm, you can see out through them
 for i in range(6):
