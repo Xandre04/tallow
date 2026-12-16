@@ -144,6 +144,7 @@ export class HideSpots {
     ];
     for (const [pts, n, t] of sides) quadFacing(batch, pts, n, [0, 0, 0, 1, L, 1, L, 0], [t, t * 0.97, t * 0.95]);
     const pair = { len: 0, a: null, b: null, d };
+    const hs = this;
     const mk = (face, out, end) => {
       this.grate(add, face, out);
       const spot = {
@@ -151,7 +152,7 @@ export class HideSpots {
         position: face.clone().addScaledVector(out, -0.35), facing: out.clone(), eyeHeight: VENT_EYE,
       };
       const it = {
-        kind: 'vent', enterPrompt: 'Crawl into the vent', get leavePrompt() { return `${keyLabel('moveForward')} / ${keyLabel('moveBack')} to crawl`; }, active: true,
+        kind: 'vent', enterPrompt: 'Crawl into the vent', get leavePrompt() { return hs.ventPrompt(); }, active: true,
         position: new THREE.Vector3(face.x + out.x * 0.1, 0.6, face.z + out.z * 0.1), spot,
         interact: () => this.interactVent(spot),
       };
@@ -202,7 +203,7 @@ export class HideSpots {
 
   updateCrawl(dt) {
     const g = this.game, p = g.player, input = g.input, c = this.crawl, pair = c.pair;
-    const mv = ((input.isDown('KeyW') || input.isDown('ArrowUp')) ? 1 : 0) - ((input.isDown('KeyS') || input.isDown('ArrowDown')) ? 1 : 0);
+    const mv = ((input.actionDown('moveForward') || input.isDown('ArrowUp')) ? 1 : 0) - ((input.actionDown('moveBack') || input.isDown('ArrowDown')) ? 1 : 0);
     const look = p.forward.x * pair.d.x + p.forward.z * pair.d.z;
     const v = mv * (look >= 0 ? 1 : -1) * CRAWL_SPEED;
     c.s += v * dt;
@@ -217,8 +218,13 @@ export class HideSpots {
       g.events.emit('ventCrawl', { x: p.position.x, z: p.position.z });
       g.events.emit('noise', { x: p.position.x, z: p.position.z, radius: CRAWL_NOISE_RADIUS, source: 'vent' });
     }
-    const it = p.hiddenIn?.interactable;
-    if (it) it.leavePrompt = c.s < 0.45 || c.s > pair.len - 0.45 ? 'Climb out' : 'W / S to crawl';
+  }
+
+  /** Prompt while inside a duct: climb out near either end, otherwise how to crawl. */
+  ventPrompt() {
+    const c = this.crawl;
+    if (c && (c.s < 0.45 || c.s > c.pair.len - 0.45)) return 'Climb out';
+    return `${keyLabel('moveForward')} / ${keyLabel('moveBack')} to crawl`;
   }
 
   // ---------------------------------------------------------------- per frame (called by the player)
