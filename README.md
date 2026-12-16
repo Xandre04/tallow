@@ -115,6 +115,10 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
 Both are made in Blender with Python (`blender/*.py`, run with `pip install bpy`), exported as low-poly `.glb` and loaded
 with GLTFLoader. No downloaded or AI-generated assets.
 
+The same scripts also run inside a desktop Blender (Scripting tab, or over the MCP for Blender add-on on
+`localhost:9876`) to tweak a model by eye before re-exporting it to `assets/models/`. Each model has a procedural
+fallback in code, so the game still runs if a `.glb` is missing.
+
 <p align="center">
   <img src="docs/monster-render.jpg" width="30%" alt="The Tallow Man, Blender render">
   <img src="docs/monster-face.jpg" width="40%" alt="The Tallow Man's face under the flashlight">
@@ -167,7 +171,7 @@ src/ui/               menus, settings, HUD, notes, death and win screens (DOM ov
 assets/models/        tallow.glb (the monster's sculpted body parts), soul.glb (the trapped souls) and locker.glb, made in
                       Blender, loaded with GLTFLoader; each has a procedural fallback
 blender/              tallow_man.py, soul.py and locker.py build those files (`pip install bpy && python blender/tallow_man.py`);
-                      preview.py renders the assembled monster with Cycles
+                      preview.py renders the assembled monster with Cycles, hero.py the README banner
 tools/                automated play-through bot used for testing (Playwright)
 ```
 
