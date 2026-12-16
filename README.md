@@ -80,7 +80,14 @@ on-screen Run / Crouch / Light / Use buttons and a pause button.
 - Floors matter: metal plate and puddles are loud, the concrete corridors are quiet.
 - A run takes about 10–20 minutes.
 
-Settings (main menu or pause): mouse sensitivity, volume, graphics quality (low / medium / high), invert Y, FPS counter.
+- Lost? Some rooms have an old **fire-evacuation plan** on the wall. Press E to look closer. Each one shows only the area
+  around it, with "You are here" and the way to the lift, and some are out of date.
+- Press **Play** to pick a difficulty (Easy, Normal, Hard, Nightmare). The pause menu can restart the run or take you back
+  to the last wax press, and the death screen tells you where and how you were caught, with a tip.
+
+Settings (main menu or pause) are in tabs: **Game** (difficulty, intro, run timer, mouse), **Audio** (volume, music),
+**Video** (quality, brightness, calibration, FPS), **Controls** (rebinding, gamepad, touch) and **Accessibility**
+(captions, camera shake). The first launch asks you to calibrate brightness.
 Use **Low** on weaker laptops: it turns off shadows and post-processing and lowers the resolution.
 
 ## What's in the level
@@ -93,12 +100,43 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
   in a note. Fuse and battery spots change every run.
 - **Wax presses** save your progress (3 uses per run); after death you can return to the last press. The save covers items, doors, effigies, notes, lamps, sanity, the monster's form and scares (achievements and the run timer are never rolled back).
 - **Second ending**: free the three workers sealed in wax (hold your light on them, then break them) before you leave.
+- **The Tallow Man hunts**: if it hasn't found you for a while it drifts toward your part of the floor and follows
+  noises it "heard" a few rooms away; after a chase it backs off for a minute or two.
+- **Tips**: short first-time hints for each item, door, vent, table, press and effigy (can be turned off or reset).
 - **Second form**: after the third fuse the Tallow Man changes and gets faster. It leaves wax trails and softens under
   hot lamps.
 - **Atmosphere**: a sanity meter that distorts the picture and sound in the dark, lamps that die as the night goes on,
   dynamic music that rises as it gets close, whispers, drips, steam and dust in the beam.
 - **Extras**: an intro (skippable, can be turned off), difficulty levels (Easy to Nightmare), run timer and best times,
   12 achievements, a notes collection (13 notes), sound captions, camera shake and music volume sliders.
+
+## The models
+
+Both are made in Blender with Python (`blender/*.py`, run with `pip install bpy`), exported as low-poly `.glb` and loaded
+with GLTFLoader. No downloaded or AI-generated assets.
+
+<p align="center">
+  <img src="docs/monster-render.jpg" width="30%" alt="The Tallow Man, Blender render">
+  <img src="docs/monster-face.jpg" width="40%" alt="The Tallow Man's face under the flashlight">
+</p>
+
+**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 27.5k triangles): about 2.9 m of thin,
+stooped tallow with arms past its knees, a crown of burning wicks, and a human face sliding off its skull. The jaw hangs
+open, charred wick-ribs show through the wax, and the faces and hands of its victims press out from inside. Embers glow
+in its eye socket, throat and chest. It stalks in jerky steps, cocks its head to listen, and lopes on its arms when it
+chases you. After the third fuse it changes again.
+
+<p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: concept and in-engine model"></p>
+
+**The trapped souls** (`blender/soul.py` → `assets/models/soul.glb`, about 13k triangles): the night shift, melted into
+candles. Each one is a figure of amber wax with a burning wick in its hollow head, and two of them hold a dripping wax
+spear. Hold your light on one until the wax gives, then free it: the flame gutters out and the figure slumps into its
+puddle. Left: the concept art they were made from. Right: the model.
+
+**Lockers** (`blender/locker.py` → `assets/models/locker.glb`). The evacuation plans are drawn at runtime from the level
+map:
+
+<p align="center"><img src="docs/evac-plans.jpg" width="90%" alt="The evacuation plans"></p>
 
 ## Architecture
 
@@ -126,9 +164,9 @@ src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heart
 src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
 src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge (spacing rules)
 src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
-assets/models/        tallow.glb (the monster's sculpted body parts) and locker.glb, made in Blender, loaded with
-                      GLTFLoader; each has a procedural fallback
-blender/              tallow_man.py and locker.py build those files (`pip install bpy && python blender/tallow_man.py`);
+assets/models/        tallow.glb (the monster's sculpted body parts), soul.glb (the trapped souls) and locker.glb, made in
+                      Blender, loaded with GLTFLoader; each has a procedural fallback
+blender/              tallow_man.py, soul.py and locker.py build those files (`pip install bpy && python blender/tallow_man.py`);
                       preview.py renders the assembled monster with Cycles
 tools/                automated play-through bot used for testing (Playwright)
 ```
