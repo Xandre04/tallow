@@ -203,7 +203,7 @@ export class HideSpots {
 
   updateCrawl(dt) {
     const g = this.game, p = g.player, input = g.input, c = this.crawl, pair = c.pair;
-    const mv = ((input.actionDown('moveForward') || input.isDown('ArrowUp')) ? 1 : 0) - ((input.actionDown('moveBack') || input.isDown('ArrowDown')) ? 1 : 0);
+    const y = input.moveVector().y, mv = y > 0.3 ? 1 : y < -0.3 ? -1 : 0; // rebound keys, gamepad stick, touch joystick
     const look = p.forward.x * pair.d.x + p.forward.z * pair.d.z;
     const v = mv * (look >= 0 ? 1 : -1) * CRAWL_SPEED;
     c.s += v * dt;
