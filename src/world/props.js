@@ -152,6 +152,44 @@ export function puddle(add, x, z, rad, rng) {
 }
 
 /** Hanging chain from the ceiling (y top) down to y bottom, with a hook. */
+/** Low floor litter around (x, z), all under ~0.2 m so walking over it reads fine: broken tallow blocks, a split
+ *  plank, a tipped pail, concrete rubble. */
+export function debris(add, x, z, rng) {
+  const kind = rng();
+  const r = () => (rng() - 0.5);
+  if (kind < 0.4) { // a dropped tray's worth of tallow blocks, some snapped
+    const n = 2 + (rng() * 4 | 0);
+    for (let i = 0; i < n; i++) {
+      const t = 0.72 + rng() * 0.2, s = 0.5 + rng() * 0.5;
+      box(add, 'wax', null, x + r() * 0.9, 0.05 * s, z + r() * 0.9, 0.3 * s, 0.1 * s, 0.18 * s, rng() * 6, [t, t * 0.95, t * 0.8], r() * 0.3, r() * 0.3);
+    }
+  } else if (kind < 0.65) { // split plank and splinters
+    const a = rng() * 6, t = [0.55, 0.5, 0.44];
+    box(add, 'wood', null, x, 0.025, z, 1.3 + rng() * 0.6, 0.04, 0.16, a, t, 0, r() * 0.1);
+    for (let i = 0; i < 3; i++) box(add, 'wood', null, x + r() * 0.8, 0.015, z + r() * 0.8, 0.25 + rng() * 0.2, 0.025, 0.05, rng() * 6, t);
+  } else if (kind < 0.82) { // tipped pail with a tongue of wax spilled out of it
+    const a = rng() * 6, ca = Math.cos(a), sa = Math.sin(a);
+    add('rust', G.cyl16, mat(x, 0.14, z, Math.PI / 2, a, 0, 0.14, 0.3, 0.14), [0.55, 0.52, 0.48]);
+    box(add, 'wax', null, x + sa * 0.35, 0.01, z + ca * 0.35, 0.22, 0.015, 0.4, a, [0.82, 0.78, 0.62]);
+  } else { // rubble fallen from the ceiling
+    for (let i = 0; i < 6; i++) {
+      const s = 0.05 + rng() * 0.12;
+      box(add, 'rust', null, x + r() * 0.7, s / 2, z + r() * 0.7, s * 1.3, s, s, rng() * 6, [0.42, 0.41, 0.39], r(), r());
+    }
+  }
+}
+
+/** Waist-high stack of tallow blocks against a wall; `dx, dz` point from the cell into that wall. Kept 0.28 m deep
+ *  so the player (radius 0.35) never walks into it. */
+export function blockStack(add, x, z, dx, dz, rng) {
+  const ry = Math.atan2(dx, dz), along = [dz, -dx];
+  const rows = 2 + (rng() * 3 | 0), cols = 2 + (rng() * 2 | 0);
+  for (let row = 0; row < rows; row++) for (let c = 0; c < cols - (row > 1 && rng() < 0.5 ? 1 : 0); c++) {
+    const o = (c - (cols - 1) / 2) * 0.34 + (row % 2) * 0.08, t = 0.78 + rng() * 0.14;
+    box(add, 'wax', null, x + along[0] * o, 0.06 + row * 0.12, z + along[1] * o, 0.32, 0.11, 0.26, ry + (rng() - 0.5) * 0.12, [t, t * 0.95, t * 0.79]);
+  }
+}
+
 export function chain(add, x, z, top, bottom, rng) {
   const link = 0.07; let y = top; let k = 0; const ry = rng() * Math.PI;
   while (y > bottom) { box(add, 'rust', null, x, y - link / 2, z, k % 2 ? 0.012 : 0.04, link, k % 2 ? 0.04 : 0.012, ry, [0.7, 0.7, 0.7]); y -= link * 0.85; k++; }

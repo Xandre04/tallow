@@ -91,11 +91,14 @@ export function wallTexture(size = 512) {
   for (const yy of [0.33, 0.66]) { ctx.beginPath(); ctx.moveTo(0, H * yy); ctx.lineTo(size, H * yy + 2); ctx.stroke(); }
   for (let k = 0; k < 5; k++) {
     const x = 20 + rng() * (size - 40), y0 = H * (0.05 + rng() * 0.3), len = 40 + rng() * 160;
-    const w = 2 + rng() * 4;
-    const gdr = ctx.createLinearGradient(0, y0, 0, y0 + len);
-    gdr.addColorStop(0, 'rgba(214,200,150,0.75)'); gdr.addColorStop(1, 'rgba(214,200,150,0.0)');
-    ctx.fillStyle = gdr; ctx.fillRect(x, y0, w, len);
-    ctx.beginPath(); ctx.fillStyle = 'rgba(214,200,150,0.75)'; ctx.ellipse(x + w / 2, y0, w * 2, 3, 0, 0, Math.PI * 2); ctx.fill();
+    // a run of wax: smeared where it started, narrowing as it ran, a bead where it set
+    const w = 2 + rng() * 3, y1 = y0 + len;
+    const gdr = ctx.createLinearGradient(0, y0, 0, y1);
+    gdr.addColorStop(0, 'rgba(214,200,150,0.25)'); gdr.addColorStop(0.3, 'rgba(214,200,150,0.6)'); gdr.addColorStop(1, 'rgba(214,200,150,0.7)');
+    ctx.fillStyle = gdr; ctx.beginPath();
+    ctx.moveTo(x - w * 0.8, y0); ctx.lineTo(x + w * 0.8, y0); ctx.lineTo(x + w * 0.3, y1); ctx.lineTo(x - w * 0.3, y1); ctx.fill();
+    ctx.beginPath(); ctx.fillStyle = 'rgba(214,200,150,0.8)'; ctx.ellipse(x, y1, w * 0.55, w * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.fillStyle = 'rgba(40,32,20,0.35)'; ctx.ellipse(x + 0.6, y1 + w * 0.7, w * 0.45, w * 0.25, 0, 0, Math.PI * 2); ctx.fill(); // its shadow
   }
   // cracks: tapering segments, a dark groove with a faint lit edge below it, the odd short branch
   ctx.lineCap = 'round';

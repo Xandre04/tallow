@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { QUALITY } from '../core/settings.js';
 import { GeoBatch, makeRng, hash3, mat, mergeInto } from './util.js';
 import * as TX from './textures.js';
-import { G, box, cylBetween, crates, vat, candleShelves, dippingRack, candleCluster, puddle, chain, lampFixture, lockerBody, lockerDoorGeometry } from './props.js';
+import { G, box, cylBetween, crates, vat, candleShelves, dippingRack, candleCluster, puddle, chain, debris, blockStack, lampFixture, lockerBody, lockerDoorGeometry } from './props.js';
 import { LampSystem } from './lights.js';
 import { NOTES } from './notes.js';
 import { FLOOR_ZONES } from '../core/map.js';
@@ -127,6 +127,7 @@ export class World {
     this.buildDressing(rng, open);
     this.buildSigns();
     this.hideSpots = new HideSpots(game, this); this.hideSpots.build(); // tables + vents (before batches merge)
+    this.buildClutter(makeRng(4711), open); // after tables/vents so it keeps off them; own seed so later layout is unchanged
     this.finishBatches();
     this.doors = new Doors(game, this); this.doors.init(); // doors in doorways (src/world/doors.js)
 
@@ -576,6 +577,26 @@ export class World {
     this.pickupGlow = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.7, map: TX.glowTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.pickupGlow.frustumCulled = false; this.pickupGlow.renderOrder = 3;
     this.root.add(this.pickupGlow);
+  }
+
+  /** Floor litter and tallow-block stacks along bare walls, so rooms stop reading as empty boxes. */
+  buildClutter(rng, open) {
+    const grid = this.game.grid, T = grid.tile;
+    const add = (m, geo, matrix, tint, uvs) => this.addGeo(m, geo, matrix, tint, uvs);
+    const busy = new Set(['F', 'B', 'N', 'E', 'P', 'M', 'S', 'V']);
+    for (let z = 0; z < grid.height; z++) for (let x = 0; x < grid.width; x++) {
+      const ch = grid.get(x, z);
+      if (!open(x, z) || ch === 'C' || busy.has(ch) || grid.extraBlocked?.has(grid.index(x, z))) continue;
+      if ((this.solid(x - 1, z) && this.solid(x + 1, z)) || (this.solid(x, z - 1) && this.solid(x, z + 1))) continue; // doorways, corridors
+      const w = grid.cellToWorld(x, z);
+      if (rng() < 0.16) debris(add, w.x + (rng() - 0.5) * 1.2, w.z + (rng() - 0.5) * 1.2, rng);
+      for (const [dx, dz] of DIRS) {
+        if (grid.get(x + dx, z + dz) !== '#' || this.isFaceBusy(x, z, dx, dz) || rng() > 0.07) continue;
+        const o = (rng() - 0.5) * 1.4, d = T / 2 - 0.15;
+        blockStack(add, w.x + dx * d + dz * o, w.z + dz * d - dx * o, dx, dz, rng);
+        this.markFace(x, z, dx, dz);
+      }
+    }
   }
 
   buildDressing(rng, open) {
