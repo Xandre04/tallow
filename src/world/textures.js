@@ -58,9 +58,20 @@ export function wallTexture(size = 512) {
     const i = y * size + x; const h = 1 - y / H; // 0 floor .. 1 ceiling
     let L = 0.5 + (n1[i] - 0.5) * 0.24 + (n3[i] - 0.5) * 0.08;
     let r = L * 0.98, g = L, b = L * 0.9;
-    // lower painted band (old institutional green), chipped
-    const band = h < 0.36;
-    if (band && chip[i] < 0.62) { const p = 0.85 + (n1[i] - 0.5) * 0.3; r = 0.27 * p; g = 0.36 * p; b = 0.29 * p; }
+    // lower painted band (old institutional green), flaking: where the paint has come away the plaster under it is
+    // darker and dirtier than the wall above, with a shadowed lip where the paint film lifts (soft edges, no cut-outs)
+    if (h < 0.36) {
+      const c = chip[i], paint = 1 - sstep(0.655, 0.675, c);           // 1 = paint, 0 = bare plaster
+      const p = 0.85 + (n1[i] - 0.5) * 0.3 + (n3[i] - 0.5) * 0.1;
+      const pr = 0.27 * p, pg = 0.36 * p, pb = 0.29 * p;
+      const bare = 0.62 + (n3[i] - 0.5) * 0.3;                          // stained plaster under the paint
+      const lr = r * bare * 0.92, lg = g * bare * 0.86, lb = b * bare * 0.74;
+      r = pr * paint + lr * (1 - paint); g = pg * paint + lg * (1 - paint); b = pb * paint + lb * (1 - paint);
+      const lip = Math.exp(-(((c - 0.66) / 0.012) ** 2));                  // lifted edge casts a thin shadow
+      r *= 1 - 0.45 * lip; g *= 1 - 0.45 * lip; b *= 1 - 0.45 * lip;
+      const hi = Math.exp(-(((c - 0.645) / 0.006) ** 2)) * 0.25;           // and catches light on the paint side
+      r += hi * 0.12; g += hi * 0.15; b += hi * 0.12;
+    }
     if (Math.abs(h - 0.36) < 0.008) { r *= 0.45; g *= 0.45; b *= 0.45; }
     // water streaks from the top
     const s = sstep(0.55, 0.85, streak[i]) * (0.4 + 0.6 * h) * n2[i];
@@ -86,12 +97,23 @@ export function wallTexture(size = 512) {
     ctx.fillStyle = gdr; ctx.fillRect(x, y0, w, len);
     ctx.beginPath(); ctx.fillStyle = 'rgba(214,200,150,0.75)'; ctx.ellipse(x + w / 2, y0, w * 2, 3, 0, 0, Math.PI * 2); ctx.fill();
   }
-  // cracks
-  ctx.strokeStyle = 'rgba(10,10,8,0.55)'; ctx.lineWidth = 1;
-  for (let k = 0; k < 6; k++) {
-    let x = rng() * size, y = rng() * H; ctx.beginPath(); ctx.moveTo(x, y);
-    for (let s = 0; s < 12; s++) { x += (rng() - 0.5) * 18; y += 4 + rng() * 10; ctx.lineTo(x, y); }
-    ctx.stroke();
+  // cracks: tapering segments, a dark groove with a faint lit edge below it, the odd short branch
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 4; k++) {
+    let x = rng() * size, y = rng() * H * 0.7;
+    const n = 10 + (rng() * 8 | 0), w0 = 1.2 + rng() * 1.2;
+    for (let s = 0; s < n; s++) {
+      const nx = x + (rng() - 0.5) * 16, ny = y + 4 + rng() * 9, w = w0 * (1 - s / n) + 0.3;
+      ctx.strokeStyle = 'rgba(232,226,205,0.10)'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x + 0.8, y + 1); ctx.lineTo(nx + 0.8, ny + 1); ctx.stroke();
+      ctx.strokeStyle = `rgba(14,12,10,${0.32 + 0.25 * (1 - s / n)})`;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+      if (rng() < 0.15) {
+        ctx.lineWidth = w * 0.5; ctx.beginPath(); ctx.moveTo(nx, ny);
+        ctx.lineTo(nx + (rng() < 0.5 ? -1 : 1) * (6 + rng() * 10), ny + 3 + rng() * 8); ctx.stroke();
+      }
+      x = nx; y = ny;
+    }
   }
   return finish(c);
 }

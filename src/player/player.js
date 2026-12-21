@@ -45,7 +45,8 @@ export class Player {
     this.yaw = -Math.PI * 0.5 - 0.3;
 
     // Flashlight: SpotLight attached to the camera, aimed via a target in front of it.
-    const fl = new THREE.SpotLight(0xfff1d6, 0, 30, THREE.MathUtils.degToRad(27), 0.45, 1.6);
+    const fl = new THREE.SpotLight(0xfff1d6, 0, 30, THREE.MathUtils.degToRad(32), 0.7, 1.6);
+    this.beam = beamCookie(); // hotspot + spill + reflector rings (needs the light's shadow map, so Medium/High only)
     fl.position.set(0.18, -0.15, 0.1);
     fl.target.position.set(0.05, -0.2, -5);
     camera.add(fl); camera.add(fl.target);
@@ -64,6 +65,7 @@ export class Player {
   applyQuality() {
     const q = QUALITY[this.game.settings.quality] || QUALITY.medium;
     this.flashlight.castShadow = q.shadows;
+    this.flashlight.map = q.shadows ? this.beam : null;
     if (this.flashlight.shadow.mapSize.x !== q.shadowMapSize) {
       this.flashlight.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
       this.flashlight.shadow.map?.dispose(); this.flashlight.shadow.map = null;
@@ -191,13 +193,28 @@ export class Player {
     const fl = this.flashlight;
     let I = 0;
     if (this.flashlightOn) {
-      I = 38;
+      // the eye adapts: a wall or the floor right in front would wash out to white, so the beam eases off up close
+      const near = this.beamDistance();
+      this.beamDim = THREE.MathUtils.lerp(this.beamDim ?? 1, 0.4 + 0.6 * THREE.MathUtils.smoothstep(near, 0.5, 2.8), 1 - Math.exp(-8 * dt));
+      I = 54 * this.beamDim;
       if (this.battery < 0.15) I *= 0.35 + 0.65 * (Math.random() < 0.08 ? Math.random() * 0.5 : 1) * (this.battery / 0.15 * 0.6 + 0.4);
     }
     // Death frame: the light is dropped and stutters, so the thing above you is half-seen, not floodlit.
     if (this.game.state === 'dead') I *= 0.18 * (Math.random() < 0.15 ? 0.2 : 1);
     fl.intensity = I;
     fl.visible = true;
+  }
+
+  /** Rough distance (m) to what the beam hits: the floor below the view, or the first wall cell along it. */
+  beamDistance() {
+    const f = this.forward, e = this.eye, grid = this.game.grid;
+    let d = f.y < -0.05 ? e.y / -f.y : 6;
+    const h = Math.hypot(f.x, f.z) || 1;
+    for (let s = 0.25; s < d; s += 0.25) { // ponytail: grid walls only, props and doors don't dim it
+      const c = grid.worldToCell(e.x + f.x / h * s, e.z + f.z / h * s);
+      if (grid.blocksSight(c.x, c.z)) { d = s / h; break; }
+    }
+    return d;
   }
 
   toggleFlashlight() {
@@ -235,4 +252,25 @@ export class Player {
   }
 
   kill(cause) { this.game.lose(cause); }
+}
+
+/** Flashlight cookie: a tight hotspot, a dimmer spill, two faint reflector rings and a little lens grime. */
+function beamCookie(size = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(size, size), d = img.data;
+  const ring = (r, at, w) => Math.exp(-(((r - at) / w) ** 2));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (x + 0.5) / size - 0.5, dy = (y + 0.5) / size - 0.5, r = Math.hypot(dx, dy) * 2; // 0 centre .. 1 edge
+    const grime = 1 - 0.035 * (Math.sin(x * 0.37 + y * 0.11) * Math.sin(y * 0.29 - x * 0.07) + 1);
+    let v = 0.55 * Math.max(0, 1 - r ** 2.5)                  // spill
+      + 0.58 * Math.exp(-((r / 0.28) ** 2))                // hotspot
+      + 0.07 * ring(r, 0.36, 0.025) + 0.05 * ring(r, 0.62, 0.04);
+    v = Math.min(1, v * grime) * (r < 1 ? 1 : 0);
+    const i = (y * size + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = v * 255; d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
