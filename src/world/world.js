@@ -154,7 +154,7 @@ export class World {
     const fl = TX.floorTextures(512); fl.map.anisotropy = aniso; fl.rough.anisotropy = aniso;
     const fcon = TX.concreteFloorTexture(512), fmet = TX.treadPlateTexture(512), fwood = TX.plankFloorTexture(512);
     for (const t of [fcon, fmet, fwood]) t.anisotropy = aniso;
-    const ceil = TX.ceilingTexture(256), rust = TX.rustTexture(256), wood = TX.woodTexture(256), wax = TX.waxTexture(128), locker = TX.lockerTexture(256);
+    const ceil = TX.ceilingTexture(256), rust = TX.rustTexture(256), wood = TX.woodTexture(256), wax = TX.waxTexture(128), locker = TX.lockerTexture(256), iron = TX.ironTexture(256);
     const S = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o });
     this.mats = {
       wall: S({ map: wall, bumpMap: wall, bumpScale: 2.5, roughness: 0.93 }),
@@ -167,6 +167,7 @@ export class World {
       wood: S({ map: wood, bumpMap: wood, bumpScale: 1.5, roughness: 0.88 }),
       wax: S({ map: wax, roughness: 0.42, emissive: 0x1a160c, emissiveIntensity: 0.25 }),
       metal: S({ map: locker, bumpMap: locker, bumpScale: 1.5, roughness: 0.62, metalness: 0.4 }),
+      iron: S({ map: iron, bumpMap: iron, bumpScale: 2.5, roughness: 0.72, metalness: 0.45 }),
       signs: S({ map: TX.signsTexture(), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     };
   }
@@ -352,7 +353,7 @@ export class World {
         // racks run along the longer free direction
         const alongX = !(grid.isWalkable(c.x - 1, c.z) && grid.isWalkable(c.x + 1, c.z)) ? false : true;
         const k = kind === 'racks' ? (j % 2 ? 'dip' : 'shelf') : kind;
-        if (k === 'vat') { vat(add, w.x, w.z, rng, H); this.vatCells.push(c); if (rng() < 0.6) chain(add, w.x + 0.3, w.z - 0.2, H, 1.7 + rng() * 0.5, rng); }
+        if (k === 'vat') { vat(add, w.x, w.z, rng, H); this.vatCells.push(c); if (rng() < 0.6) chain(add, w.x + 0.3, w.z - 0.2, H, 2.05 + rng() * 0.4, rng); }
         else if (k === 'crates') crates(add, w.x, w.z, rng);
         else if (k === 'shelf') candleShelves(add, w.x, w.z, rng, alongX);
         else dippingRack(add, w.x, w.z, rng, alongX);

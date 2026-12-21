@@ -188,6 +188,24 @@ export function rustTexture(size = 256) {
   return finish(c);
 }
 
+/** Old cast iron (vats): dark grey-brown metal, soft orange rust blooms, rust run-off streaks, pitting. */
+export function ironTexture(size = 256) {
+  const c = canvas(size);
+  const n1 = noiseField(size, 5, 5, 61), n2 = noiseField(size, 18, 3, 62), n3 = noiseField(size, 4, 4, 63);
+  const streak = noiseField(size, 22, 2, 64, size, 2);
+  putPixels(c, (x, y, o) => {
+    const i = y * size + x, v = n1[i];
+    let r = 0.2 + v * 0.08, g = 0.18 + v * 0.06, b = 0.16 + v * 0.05;                      // iron
+    const bloom = sstep(0.5, 0.72, n3[i] + (n2[i] - 0.5) * 0.25);                           // rust patches, soft
+    const run = sstep(0.6, 0.85, streak[i]) * sstep(0.35, 0.7, n3[i]) * 0.7;                // streaks below them
+    const k = Math.min(1, bloom + run);
+    r = r * (1 - k) + (0.38 + v * 0.12) * k; g = g * (1 - k) + (0.19 + v * 0.06) * k; b = b * (1 - k) + (0.09 + v * 0.03) * k;
+    const pit = sstep(0.7, 0.82, n2[i]) * 0.5; r *= 1 - pit; g *= 1 - pit; b *= 1 - pit;
+    o[0] = r; o[1] = g; o[2] = b;
+  });
+  return finish(c);
+}
+
 /** Dark wood planks with a faded stencil (crate faces). */
 export function woodTexture(size = 256) {
   const c = canvas(size);

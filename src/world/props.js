@@ -59,27 +59,97 @@ export function crates(add, wx, wz, rng) {
   for (let i = 0; i < n; i++) {
     const [ox, oz] = spots[i]; const s = 1.15 + rng() * 0.3; const ry = (rng() - 0.5) * 0.4;
     const t = 0.6 + rng() * 0.5; const tint = [t, t * 0.95, t * 0.9];
-    box(add, 'wood', null, wx + ox + (rng() - 0.5) * 0.15, s / 2, wz + oz + (rng() - 0.5) * 0.15, s, s, s, ry, tint);
-    if (rng() < 0.45) { const s2 = 0.8 + rng() * 0.3; box(add, 'wood', null, wx + ox, s + s2 / 2, wz + oz, s2, s2, s2, ry + (rng() - 0.5) * 0.6, tint); }
+    crate(add, wx + ox + (rng() - 0.5) * 0.15, 0, wz + oz + (rng() - 0.5) * 0.15, s, ry, tint, rng);
+    if (rng() < 0.45) { const s2 = 0.8 + rng() * 0.3; crate(add, wx + ox, s, wz + oz, s2, ry + (rng() - 0.5) * 0.6, tint, rng); }
   }
 }
 
-/** Rusted rendering vat with a skin of wax inside. */
-export function vat(add, wx, wz, rng, H) {
-  const R = 1.22, h = 1.3;
-  add('rust', G.cyl16o, mat(wx, h / 2, wz, 0, rng() * 6, 0, R, h, R), null, [3, 1]);
-  add('rust', G.cyl16in, mat(wx, h / 2 + 0.02, wz, 0, 0, 0, R - 0.05, h - 0.04, R - 0.05), [0.6, 0.6, 0.6], [3, 1]);
-  add('rust', G.torus, mat(wx, h, wz, Math.PI / 2, 0, 0, R - 0.02, R - 0.02, 1.2));
-  for (const y of [0.25, 0.85]) add('rust', G.cyl16o, mat(wx, y, wz, 0, 0, 0, R + 0.03, 0.08, R + 0.03));
-  const level = 0.55 + rng() * 0.5; const wt = 0.55 + rng() * 0.25;
-  add('wax', G.disc16, mat(wx, level, wz, 0, 0, 0, R - 0.06, 1, R - 0.06), [wt, wt * 0.95, wt * 0.8]);
-  for (let i = 0; i < 9; i++) { // drips down the outside
-    const a = rng() * Math.PI * 2, len = 0.2 + rng() * 0.9, w = 0.03 + rng() * 0.05;
-    box(add, 'wax', null, wx + Math.cos(a) * (R + 0.012), h - len / 2, wz + Math.sin(a) * (R + 0.012), w, len, 0.025, -a + Math.PI / 2);
+/** One shipping crate of size s standing at (x, y, z): the stencilled box, framed with proud edge battens, a
+ *  diagonal brace on two faces, lid slats with a gap, the odd slat sprung loose. */
+function crate(add, x, y, z, s, ry, tint, rng) {
+  const M = mat(x, y, z, 0, ry), e = 0.06 * s, h = s / 2, d = tint.map(v => v * 0.8);
+  box(add, 'wood', M, 0, h, 0, s - 0.02, s - 0.02, s - 0.02, 0, tint);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(add, 'wood', M, sx * (h - e * 0.15), h, sz * (h - e * 0.15), e, s, e, 0, d); // corner posts
+  for (const yy of [e / 2, s - e / 2]) for (const sx of [-1, 1]) {
+    box(add, 'wood', M, sx * (h - e * 0.15), yy, 0, e, e, s - 2 * e, 0, d);                                    // rails
+    box(add, 'wood', M, 0, yy, sx * (h - e * 0.15), s - 2 * e, e, e, 0, d);
   }
-  // foot ring + a feed pipe up to the ceiling on some
-  add('rust', G.cyl16o, mat(wx, 0.04, wz, 0, 0, 0, R + 0.06, 0.08, R + 0.06));
-  if (rng() < 0.6) { const a = rng() * Math.PI * 2, px = wx + Math.cos(a) * 0.8, pz = wz + Math.sin(a) * 0.8; cylBetween(add, 'rust', px, h + 0.35, pz, px, H, pz, 0.07); cylBetween(add, 'rust', px, h + 0.35, pz, px, h - 0.1, pz, 0.07); }
+  const diag = Math.hypot(s - 2 * e, s - 2 * e), ang = Math.PI / 4;
+  box(add, 'wood', M, 0, h, h + 0.02, diag, e * 0.8, 0.025, 0, d, 0, ang);                                         // braces
+  box(add, 'wood', M, -h - 0.02, h, 0, 0.025, e * 0.8, diag, 0, d, -ang, 0);
+  for (let k = 0; k < 4; k++) {                                                                                       // lid slats
+    if (k === 2 && rng() < 0.3) continue;
+    const loose = rng() < 0.12 ? 0.12 : 0;
+    box(add, 'wood', M, -h + (k + 0.5) * s / 4, s + 0.012 + loose * 0.3, 0, s / 4 - 0.025, 0.022, s, 0, tint, loose, 0);
+  }
+}
+
+// Rendering vat body, unit scale (radius ~1, height 1): flanged foot, slight belly, narrowing to the rim.
+G.vatOuter = new THREE.LatheGeometry([[0.93, 0], [1.0, 0.02], [1.0, 0.06], [0.985, 0.08], [1.015, 0.3], [1.025, 0.55], [1.01, 0.85], [0.985, 1.0]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
+G.vatInner = invert(new THREE.LatheGeometry([[0.94, 1.0], [0.96, 0.6], [0.92, 0.12], [0.6, 0.04], [0.001, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 28));
+G.taper = new THREE.CylinderGeometry(0.55, 1, 1, 7, 1);         // narrow top, wide bottom (drips, tapers flipped)
+G.lump = new THREE.SphereGeometry(1, 7, 5);
+
+/** Cast-iron rendering vat raised on legs over a cold firebox: riveted bands, rolled lip, a set skin of wax inside,
+ *  runs of wax over the rim that set into beads, a drain valve with a hand wheel, a paddle left standing in it. */
+export function vat(add, wx, wz, rng, H) {
+  const R = 1.18, h = 1.25, y0 = 0.38, top = y0 + h, rot = rng() * 6;
+  const iron = [1, 0.97, 0.95], dark = [0.62, 0.6, 0.58];
+  add('iron', G.vatOuter, mat(wx, y0, wz, 0, rot, 0, R, h, R), iron, [5, 2]);
+  add('iron', G.vatInner, mat(wx, y0, wz, 0, rot, 0, R, h, R), dark, [5, 2]);
+  add('iron', G.torus, mat(wx, top, wz, Math.PI / 2, 0, 0, R * 0.99, R * 0.99, 1.6), iron);   // rolled lip
+  // riveted hoops
+  for (const yb of [0.3, 0.78]) {
+    const y = y0 + yb * h, rb = R * 1.03;
+    add('iron', G.cyl16o, mat(wx, y, wz, 0, 0, 0, rb, 0.07, rb), dark);
+    for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + rot; add('iron', G.lump, mat(wx + Math.cos(a) * (rb + 0.005), y, wz + Math.sin(a) * (rb + 0.005), 0, 0, 0, 0.016, 0.016, 0.016), dark); }
+  }
+  // four splayed cast legs on pads, and the firebox under it: ash, charred ends of wood
+  for (let i = 0; i < 4; i++) {
+    const a = rot + Math.PI / 4 + i * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+    cylBetween(add, 'iron', wx + ca * R * 0.86, y0 + 0.08, wz + sa * R * 0.86, wx + ca * R * 1.02, 0.04, wz + sa * R * 1.02, 0.055, G.cyl8, dark);
+    add('iron', G.cyl8, mat(wx + ca * R * 1.03, 0.02, wz + sa * R * 1.03, 0, 0, 0, 0.11, 0.04, 0.11), dark);
+  }
+  add('rust', G.disc16, mat(wx, 0.006, wz, 0, 0, 0, R * 0.8, 1, R * 0.8), [0.14, 0.13, 0.12]);
+  for (let i = 0; i < 4; i++) {
+    const a = rng() * 6, l = 0.5 + rng() * 0.4;
+    box(add, 'wood', null, wx + (rng() - 0.5) * 0.6, 0.05, wz + (rng() - 0.5) * 0.6, l, 0.08, 0.09, a, [0.16, 0.13, 0.11], 0, (rng() - 0.5) * 0.2);
+  }
+  // wax: a set, slightly domed skin with a few lumps and a ring where it shrank from the wall
+  const level = y0 + h * (0.55 + rng() * 0.33), wt = 0.6 + rng() * 0.2, wax = [wt, wt * 0.94, wt * 0.76];
+  add('wax', G.disc16, mat(wx, level, wz, 0, rot, 0, R * 0.93, 1, R * 0.93), wax);
+  add('wax', G.lump, mat(wx, level - 0.02, wz, 0, 0, 0, R * 0.7, 0.05, R * 0.7), wax);
+  add('rust', G.torus, mat(wx, level + 0.005, wz, Math.PI / 2, 0, 0, R * 0.93, R * 0.93, 0.5), [0.08, 0.07, 0.06]);
+  for (let i = 0; i < 5; i++) { const a = rng() * 6, d = rng() * R * 0.6, s = 0.05 + rng() * 0.08; add('wax', G.lump, mat(wx + Math.cos(a) * d, level + s * 0.2, wz + Math.sin(a) * d, 0, 0, 0, s, s * 0.45, s), wax); }
+  // runs of wax over the rim and down the side, each ending in a bead; dirtier than the wax inside
+  const drip = wax.map(v => v * 0.72);
+  for (let i = 0; i < 8; i++) {
+    const a = rng() * Math.PI * 2, len = 0.06 + rng() * rng() * 0.5, w = 0.012 + rng() * 0.018, r = R * 1.03;
+    const x = wx + Math.cos(a) * r, z = wz + Math.sin(a) * r;
+    add('wax', G.taper, mat(x, top - len / 2, z, Math.PI, -a, 0, w, len, w * 0.7), drip);
+    add('wax', G.lump, mat(x, top - len, z, 0, 0, 0, w * 1.15, w * 1.4, w * 1.15), drip);
+  }
+  // drain: stub pipe, gate valve with a hand wheel, spout turned down over a crusted pail
+  {
+    const a = rot + 1.1, ca = Math.cos(a), sa = Math.sin(a), y = y0 + 0.16;
+    const p0 = [wx + ca * R * 0.98, wz + sa * R * 0.98], p1 = [wx + ca * (R + 0.4), wz + sa * (R + 0.4)];
+    cylBetween(add, 'iron', p0[0], y, p0[1], p1[0], y, p1[1], 0.05, G.cyl8, dark);
+    add('iron', G.cyl8, mat(wx + ca * (R + 0.2), y, wz + sa * (R + 0.2), 0, 0, 0, 0.09, 0.14, 0.09), iron);           // valve body
+    cylBetween(add, 'iron', wx + ca * (R + 0.2), y + 0.07, wz + sa * (R + 0.2), wx + ca * (R + 0.2), y + 0.2, wz + sa * (R + 0.2), 0.015, G.cyl8, dark);
+    add('iron', G.torus, mat(wx + ca * (R + 0.2), y + 0.2, wz + sa * (R + 0.2), Math.PI / 2, 0, 0, 0.11, 0.11, 0.8), iron); // hand wheel
+    for (let k = 0; k < 2; k++) { const b = a + k * Math.PI / 2; box(add, 'iron', null, wx + ca * (R + 0.2), y + 0.2, wz + sa * (R + 0.2), 0.2, 0.012, 0.012, -b, dark); }
+    cylBetween(add, 'iron', p1[0], y + 0.03, p1[1], p1[0], y - 0.1, p1[1], 0.045, G.cyl8, dark);                    // spout
+    add('rust', G.cyl16, mat(p1[0], 0.12, p1[1], 0, 0, 0, 0.14, 0.24, 0.14), [0.4, 0.38, 0.36]);                      // pail under it
+    add('wax', G.disc16, mat(p1[0], 0.241, p1[1], 0, 0, 0, 0.13, 1, 0.13), wax);
+  }
+  // paddle left standing in the wax
+  if (rng() < 0.7) {
+    const a = rng() * 6, bx = wx + Math.cos(a) * R * 0.45, bz = wz + Math.sin(a) * R * 0.45;
+    const tx = wx + Math.cos(a) * R * 1.05, tz = wz + Math.sin(a) * R * 1.05;
+    cylBetween(add, 'wood', bx, level - 0.1, bz, tx, top + 0.85, tz, 0.025, G.cyl8, [0.5, 0.45, 0.38]);
+  }
+  // feed pipe from the ceiling on some
+  if (rng() < 0.6) { const a = rng() * Math.PI * 2, px = wx + Math.cos(a) * 0.75, pz = wz + Math.sin(a) * 0.75; cylBetween(add, 'iron', px, top - 0.1, pz, px, H, pz, 0.07, G.cyl8o, dark); add('iron', G.cyl8, mat(px, top + 0.3, pz, 0, 0, 0, 0.1, 0.06, 0.1), iron); }
 }
 
 /** Shelving unit with rows of candles; two units per cell. */
@@ -93,8 +163,14 @@ export function candleShelves(add, wx, wz, rng, alongX) {
       if (y > 1.7) continue;
       for (let i = 0; i < 16; i++) for (const r of [-0.15, 0.15]) {
         if (rng() < 0.2) continue;
-        const hgt = 0.18 + rng() * 0.15, t = 0.75 + rng() * 0.25;
-        add('wax', G.cyl6, W(M, mat(-1.12 + i * 0.15, y + 0.02 + hgt / 2, r + (rng() - 0.5) * 0.04, 0, 0, (rng() < 0.15 ? 0.3 : 0), 0.028, hgt, 0.028)), [t, t * 0.97, t * 0.9]);
+        const hgt = 0.18 + rng() * 0.15, t = 0.75 + rng() * 0.25, cx = -1.12 + i * 0.15, cz = r + (rng() - 0.5) * 0.04;
+        if (rng() < 0.06) { // knocked over, rolled against its neighbour
+          add('wax', G.cyl6, W(M, mat(cx, y + 0.045, cz, Math.PI / 2, rng() * 0.6, 0, 0.028, hgt, 0.028)), [t, t * 0.97, t * 0.9]);
+          continue;
+        }
+        const lean = rng() < 0.15 ? 0.25 : 0;
+        add('wax', G.cyl6, W(M, mat(cx, y + 0.02 + hgt / 2, cz, 0, 0, lean, 0.028, hgt, 0.028)), [t, t * 0.97, t * 0.9]);
+        if (!lean) box(add, 'wax', M, cx, y + 0.02 + hgt + 0.012, cz, 0.005, 0.025, 0.005, 0, [0.12, 0.1, 0.08]); // wick
       }
     }
   }
@@ -115,12 +191,17 @@ export function dippingRack(add, wx, wz, rng, alongX) {
       const x = -1.1 + i * 0.147, len = 0.3 + rng() * 0.25, t = 0.7 + rng() * 0.3;
       for (const s of [-0.03, 0.03]) {
         box(add, 'wax', M, x, 1.95 - 0.05, rz + s, 0.006, 0.1, 0.006, 0, [0.2, 0.2, 0.2]);
-        add('wax', G.cyl6, W(M, mat(x, 1.9 - len / 2, rz + s, 0, 0, 0, 0.018, len, 0.018)), [t, t * 0.96, t * 0.85]);
+        add('wax', G.taper, W(M, mat(x, 1.9 - len / 2, rz + s, 0, 0, 0, 0.02, len, 0.02)), [t, t * 0.96, t * 0.85]); // dipped: thick at the foot
+        add('wax', G.lump, W(M, mat(x, 1.9 - len - 0.008, rz + s, 0, 0, 0, 0.012, 0.018, 0.012)), [t, t * 0.96, t * 0.85]); // the drip it's forming
       }
     }
   }
   box(add, 'rust', M, 0, 0.35, 0, 2.6, 0.06, 1.1);
   box(add, 'wax', M, 0, 0.385, 0, 2.5, 0.01, 1.0, 0, [0.7, 0.65, 0.5]);
+  for (let i = 0; i < 14; i++) { // what dripped onto the tray and set in little cones
+    const s = 0.02 + rng() * 0.035;
+    add('wax', G.lump, W(M, mat(-1.1 + rng() * 2.2, 0.39, (rng() - 0.5) * 0.8, 0, 0, 0, s, s * 0.6, s)), [0.78, 0.74, 0.6]);
+  }
   for (const ex of [-1.2, 1.2]) for (const ez of [-0.5, 0.5]) box(add, 'rust', M, ex, 0.17, ez, 0.05, 0.34, 0.05);
 }
 
