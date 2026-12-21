@@ -315,3 +315,10 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - An adaptive noise floor plus a margin decides what counts, so fans and room hum don't. echoCancellation is on so the
   game's own speaker output is mostly ignored. Radius 3 m (just over the threshold) to 22 m (shouting).
 - Talking while hidden in a locker or under a table counts like a gasp (gives the spot away if it is close); in a vent it only draws it.
+
+
+## Tallow Man, third sculpt
+- Rebuilt from scratch as one continuous body (supersedes the metaball parts): SDF primitives, marching cubes, decimation, smooth skin weights, baked 2K maps. Surface map channels: R eyeshine, G roughness, B ember.
+- Rig changes: new `jaw` bone (15 in all), shorter neck, wider shoulders, head enlarged 1.24x so the face reads in the dark. Death pose re-tuned to frame the face.
+- Its candlelight on the head and shoulders is faked in the material (no extra scene light). Without the .glb the simple procedural figure still stands in.
+- tallow.glb grew from 0.6 to 4.3 MB; the test limit is now 4.5 MB.

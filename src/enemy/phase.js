@@ -107,30 +107,28 @@ export class EnemyPhase {
     // Second pair of arms: copy the arm triangles, skin them to new bones sprouting lower on the ribs.
     const armBones = []; for (const a of m.arms) armBones.push(a.sh, a.el, a.wr);
     const map = new Map(armBones.map((b, i) => [sk.bones.indexOf(b), i]));
-    const si = geo.attributes.skinIndex, idx = geo.index.array;
+    const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
+    // how much of a vertex belongs to the arms (it is also blended with the chest at the shoulder)
+    const armW = (v) => { let w = 0; for (let k = 0; k < 4; k++) if (map.has(si.getComponent(v, k))) w += sw.getComponent(v, k); return w; };
     const remap = new Map(), tri = [];
     for (let i = 0; i < idx.length; i += 3) {
-      if (!map.has(si.getX(idx[i])) || !map.has(si.getX(idx[i + 1])) || !map.has(si.getX(idx[i + 2]))) continue;
+      if (armW(idx[i]) < 0.5 || armW(idx[i + 1]) < 0.5 || armW(idx[i + 2]) < 0.5) continue;
       for (let k = 0; k < 3; k++) { const v = idx[i + k]; if (!remap.has(v)) remap.set(v, remap.size); tri.push(remap.get(v)); }
     }
-    const n = remap.size, P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-    const sIdx = new Uint16Array(n * 4), sW = new Float32Array(n * 4);
-    for (const [v, j] of remap) {
-      pos[j * 3] = P.getX(v); pos[j * 3 + 1] = P.getY(v); pos[j * 3 + 2] = P.getZ(v);
-      nor[j * 3] = N.getX(v); nor[j * 3 + 1] = N.getY(v); nor[j * 3 + 2] = N.getZ(v);
-      // a little darker and yellower: newer, rawer wax
-      col[j * 3] = C.getX(v) * 0.95; col[j * 3 + 1] = C.getY(v) * 0.88; col[j * 3 + 2] = C.getZ(v) * 0.7;
-      sIdx[j * 4] = map.get(si.getX(v)); sW[j * 4] = 1;
+    const n = remap.size, g2 = new THREE.BufferGeometry();
+    for (const [name, A] of Object.entries(geo.attributes)) {
+      if (name === 'skinIndex' || name === 'skinWeight') continue;
+      const c = A.itemSize, out = new Float32Array(n * c);
+      for (const [v, j] of remap) for (let k = 0; k < c; k++) out[j * c + k] = A.getComponent(v, k);
+      g2.setAttribute(name, new THREE.BufferAttribute(out, c));
     }
-    const g2 = new THREE.BufferGeometry();
-    g2.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g2.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    g2.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const sIdx = new Uint16Array(n * 4), sW = new Float32Array(n * 4);
+    for (const [v, j] of remap) for (let k = 0; k < 4; k++) {
+      const b = si.getComponent(v, k); if (!map.has(b)) continue;
+      sIdx[j * 4 + k] = map.get(b); sW[j * 4 + k] = sw.getComponent(v, k) / armW(v);
+    }
     g2.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sIdx, 4));
     g2.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
-    const G = geo.attributes.glow;                       // ember mask (model.js); keep it so the copy matches
-    if (G) { const gl = new Float32Array(n); for (const [v, j] of remap) gl[j] = G.getX(v); g2.setAttribute('glow', new THREE.BufferAttribute(gl, 1)); }
     g2.setIndex(tri);
     this.extraArms = m.arms.map((a) => {
       const sh = new THREE.Bone(), el = new THREE.Bone(), wr = new THREE.Bone();
@@ -152,12 +150,12 @@ export class EnemyPhase {
     this.extraMesh = mesh;
 
     // Fire in the split skull: a row of flames along the crown, on the head bone.
-    // inside the crack (head-local: the skull spans ~0.1..0.36 m above the head bone, face toward +z)
+    // inside the crack (head-local: the skull spans ~0.12..0.4 m above the head bone, face toward +z)
     const pts = [], ph = [], sz = [];
     const F = 5;
     for (let i = 0; i < F; i++) {
       const u = i / (F - 1);
-      pts.push((Math.random() - 0.5) * 0.015, 0.2 + 0.12 * Math.sin(u * Math.PI), THREE.MathUtils.lerp(-0.07, 0.09, u));
+      pts.push((Math.random() - 0.5) * 0.015, 0.25 + 0.14 * Math.sin(u * Math.PI), THREE.MathUtils.lerp(-0.1, 0.09, u));
       ph.push(Math.random() * 10); sz.push(0.045 + Math.random() * 0.025);
     }
     const fg = new THREE.BufferGeometry();

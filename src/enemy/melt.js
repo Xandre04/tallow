@@ -11,12 +11,12 @@ const RISE = 1.1, FALL = 0.22; // per-second easing toward the target heat (fast
 /** Extend the Tallow Man material. Must run before the first compile. Returns the shared uniforms. */
 export function patchTallowMaterial(mat, body, headBone) {
   const headIdx = body.skeleton.bones.indexOf(headBone);
-  // head bone position at bind (bones carry no rotation at bind time): the skull spans ~0.1..0.36 m above it
+  // head bone position at bind (bones carry no rotation at bind time): the skull spans ~0.12..0.4 m above it
   const hp = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(body.skeleton.boneInverses[headIdx]).invert());
   const u = {
     uMelt: { value: 0 }, uPhase: { value: 0 }, uTMTime: { value: 0 },
     // x: head centre x, y: head bottom, z: head top, w: head bone index
-    uTMHead: { value: new THREE.Vector4(hp.x, hp.y + 0.1, hp.y + 0.36, headIdx) },
+    uTMHead: { value: new THREE.Vector4(hp.x, hp.y + 0.12, hp.y + 0.4, headIdx) },
   };
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, renderer) => {
@@ -28,7 +28,7 @@ export function patchTallowMaterial(mat, body, headBone) {
         varying float vTMHot; varying float vTMSide; varying float vTMOpen;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // second form: the mouth gash tears open up through the crown (bind space, so it follows the head bone)
-        float tmHead = 1.0 - step(0.5, abs(skinIndex.x - uTMHead.w));
+        float tmHead = dot(skinWeight, 1.0 - step(0.5, abs(skinIndex - uTMHead.w)));
         float tmHy = clamp((position.y - uTMHead.y) / max(uTMHead.z - uTMHead.y, 0.01), 0.0, 1.0);
         float tmSide = position.x - uTMHead.x;
         float tmOpen = uPhase * tmHead * smoothstep(0.0, 1.0, tmHy);
@@ -52,13 +52,16 @@ export function patchTallowMaterial(mat, body, headBone) {
       .replace('#include <common>', `#include <common>
         uniform float uMelt; uniform float uPhase; varying float vTMHot; varying float vTMSide; varying float vTMOpen;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float tmCrack = vTMOpen > 0.02 ? 1.0 - smoothstep(0.15, 0.75, abs(vTMSide) / vTMOpen) : 0.0;
-        diffuseColor.rgb *= 1.0 - 0.85 * tmCrack;
+        float tmC = vTMOpen > 0.02 ? abs(vTMSide) / vTMOpen : 1.0;      // 0 in the middle of the gap .. 1 at its torn edge
+        float tmCrack = 1.0 - smoothstep(0.7, 0.98, tmC);                 // charred walls
+        float tmPulse = 0.5 + 0.5 * sin(vTMOpen * 63.0 + sin(vTMOpen * 27.0 + tmC * 9.0) * 2.0);
+        float tmHeat = pow(1.0 - smoothstep(0.0, 0.62, tmC + 0.22 * tmPulse), 2.0) * step(0.02, vTMOpen); // fire deep inside
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.004, 0.003), tmCrack);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.08, 0.97, 0.8), uPhase);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.2, clamp(uMelt * 0.85 + uPhase * 0.3, 0.0, 1.0));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(0.32, 0.12, 0.025) * vTMHot * 0.5 + vec3(1.5, 0.5, 0.08) * tmCrack * (0.75 + 0.25 * sin(vTMOpen * 40.0 + vTMHot * 9.0));`);
+        totalEmissiveRadiance += vec3(0.32, 0.12, 0.025) * vTMHot * 0.5 + vec3(5.0, 1.3, 0.16) * tmHeat;`);
   };
   mat.customProgramCacheKey = () => 'tallow-wax-melt';
   mat.needsUpdate = true;

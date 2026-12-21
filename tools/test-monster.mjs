@@ -17,7 +17,7 @@ const gameWait = (s) => ev((s) => new Promise((res) => { const t0 = performance.
 
 try {
   const kb = statSync(new URL('../assets/models/tallow.glb', import.meta.url)).size / 1024;
-  check(kb < 800, `tallow.glb is ${kb.toFixed(0)} KB (< 800)`);
+  check(kb < 4608, `tallow.glb is ${kb.toFixed(0)} KB (< 4608)`);
   await page.goto(url);
   await page.waitForFunction(() => window.__game?.debug, null, { timeout: 60000 });
   await ev(() => { const g = window.__game; g.start(); g.debug.skipIntro?.(); g.debug.god = true; });
@@ -25,12 +25,12 @@ try {
   const rig = await ev(() => {
     const m = window.__game.enemy.model;
     return { tris: m.triangles, bones: m.body.skeleton.bones.length, arms: m.arms.length, legs: m.legs.length,
-      ok: !!(m.hips && m.chest && m.neck && m.head && m.flames && m.flameMat && m.material.userData.uniforms),
-      sculpted: !!window.__game.enemy.model.constructor.assets?.parts?.head, flames: m.flameCount };
+      ok: !!(m.hips && m.chest && m.neck && m.head && m.jaw && m.flames && m.flameMat && m.material.userData.uniforms),
+      sculpted: !!window.__game.enemy.model.constructor.assets?.geometry, flames: m.flameCount };
   });
-  check(rig.ok && rig.bones === 14 && rig.arms === 2 && rig.legs === 2, `rig API intact ${JSON.stringify(rig)}`);
-  check(rig.sculpted, 'sculpted parts loaded from tallow.glb');
-  check(rig.tris < 30000, `triangles ${rig.tris} < 30000`);
+  check(rig.ok && rig.bones === 15 && rig.arms === 2 && rig.legs === 2, `rig API intact ${JSON.stringify(rig)}`);
+  check(rig.sculpted, 'sculpted body loaded from tallow.glb');
+  check(rig.tris < 45000, `triangles ${rig.tris} < 45000`);
   const side = { yaw: Math.PI / 2, pitch: 0.1 };
   const shots = [
     ['face-2m', 2, { alert: 0 }, { pitch: 0.62 }], ['idle-3m', 3, { alert: 0 }, { pitch: 0.22 }], ['idle-10m', 10, { alert: 0 }], ['listen-3m', 3, { sniff: true, alert: 0.5 }, { pitch: 0.15 }],

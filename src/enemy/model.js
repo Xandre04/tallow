@@ -1,5 +1,6 @@
-// The Tallow Man: procedural mesh (rigid hierarchy of melted-wax parts sharing one material) and its
-// procedural animation. One rigidly skinned mesh (14 bones) + 1 Points object for the wick flames = 2 draw calls (+1 shadow).
+// The Tallow Man: the sculpted, textured, smooth-skinned body from assets/models/tallow.glb (blender/tallow_man.py)
+// and its procedural animation. One skinned mesh (15 bones) + 2 Points objects for the wick flames.
+// If the file cannot be loaded, a simple procedural wax figure on the same rig stands in for it.
 import * as THREE from 'three';
 
 // ------------------------------------------------------------------ noise
@@ -123,26 +124,40 @@ function drip(len, r) {
 function blob(r, sx = 1, sy = 1, sz = 1, ws = 10, hs = 8) { const g = new THREE.SphereGeometry(r, ws, hs); g.scale(sx, sy, sz); return g; }
 
 // ------------------------------------------------------------------ material
-function makeMaterial() {
-  const mat = new THREE.MeshStandardMaterial({
+function makeMaterial(maps = null) {
+  const mat = new THREE.MeshStandardMaterial(maps ? {
+    ...maps, color: 0xffffff, roughness: 1.0, metalness: 0.0, emissive: new THREE.Color(0x0a0703), emissiveIntensity: 1.0,
+  } : {
     color: 0xffffff, vertexColors: true, roughness: 0.46, metalness: 0.0, // muted: pale wax read as bone-white under the flashlight
     emissive: new THREE.Color(0x1c1408), emissiveIntensity: 1.0,
   });
-  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 } };
+  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 }, uEyeK: { value: 0.3 }, uCandleK: { value: 0.05 } };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uEmber = uniforms.uEmber; sh.uniforms.uEmberK = uniforms.uEmberK;
+    sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uEmber = uniforms.uEmber; sh.uniforms.uEmberK = uniforms.uEmberK; sh.uniforms.uEyeK = uniforms.uEyeK; sh.uniforms.uCandleK = uniforms.uCandleK;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vEmber;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmber = glow;');
+      .replace('#include <common>', '#include <common>\n#ifndef USE_ROUGHNESSMAP\nattribute float glow;\n#endif\nvarying float vEmber;\nvarying float vCrown;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = smoothstep(2.1, 3.1, position.y);\n#ifndef USE_ROUGHNESSMAP\nvEmber = glow;\n#else\nvEmber = 0.0;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nvarying float vEmber;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nuniform float uEyeK;\nuniform float uCandleK;\nvarying float vEmber;\nvarying float vCrown;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
-        totalEmissiveRadiance += uRim * uRimK * tallowRim * (0.6 + 0.4 * vColor.r * 2.0);
-        // the ember inside it, seen through burnt-out eyes, the open mouth and thin wax between the ribs
-        totalEmissiveRadiance += uEmber * uEmberK * vEmber * vEmber;`);
+        #ifdef USE_ROUGHNESSMAP
+          float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine, G roughness, B ember
+          float tallowLit = 0.35 + diffuseColor.r * 2.0;             // soot does not glow at the edges
+        #else
+          float tallowEmber = vEmber, tallowLit = 0.6 + 0.4 * vColor.r * 2.0;
+        #endif
+        totalEmissiveRadiance += uRim * uRimK * tallowRim * tallowLit;
+        // its own candles light the head and shoulders (bind-pose height; no extra light in the scene)
+        float tallowUp = 0.55 + 0.45 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * uCandleK * vCrown * tallowUp;
+        // the ember inside it, seen in the open belly, the throat, behind the sealed eye and between the ribs
+        totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber;
+        #ifdef USE_ROUGHNESSMAP
+          totalEmissiveRadiance += vec3(0.95, 1.0, 0.82) * uEyeK * texelRoughness.r;   // the eye without a lid catches any light there is
+        #endif`);
   };
   mat.customProgramCacheKey = () => 'tallow-wax';
   return mat;
@@ -184,40 +199,25 @@ function makeFlameMaterial() {
   });
 }
 
-// ------------------------------------------------------------------ Blender-sculpted parts (assets/models/tallow.glb)
-// Built by blender/tallow_man.py: one mesh per body part in its bone's local frame, plus empties marking wick flames.
-// Optional: without the file the procedural parts below are used.
+// ------------------------------------------------------------------ the sculpted body (assets/models/tallow.glb)
+// Built by blender/tallow_man.py: one skinned mesh in bind pose (bones named as in RIG below), colour / normal / surface
+// maps, and empties flame_<bone>_<n> marking the wick flames. Optional: without it the procedural figure is used.
 let assetsPromise = null;
 export function loadTallowAssets(url = './assets/models/tallow.glb') {
   if (!assetsPromise) {
     assetsPromise = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url)).then((gltf) => {
-      const parts = {}, flames = {};
+      let mesh = null; const flames = {};
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {
-        if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); parts[o.name] = g; }
-        else { const m = /^flame_(.+)_\d+$/.exec(o.name); if (m) (flames[m[1]] ||= []).push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)); }
+        if (o.isSkinnedMesh) mesh = o;
+        const m = /^flame_(.+)_\d+$/.exec(o.name); if (m) (flames[m[1]] ||= []).push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
       });
-      return (TallowModel.assets = { parts, flames });
+      const { map, normalMap, roughnessMap } = mesh.material;
+      for (const t of [map, normalMap, roughnessMap]) t.anisotropy = 4;
+      return (TallowModel.assets = { geometry: mesh.geometry, bones: mesh.skeleton.bones.map((b) => b.name), maps: { map, normalMap, roughnessMap }, flames });
     }).catch((e) => { console.info('[tallow] sculpted model not loaded, using the procedural one.', e?.message || e); return null; });
   }
   return assetsPromise;
-}
-/** Bring a glTF part to the attribute layout merge() expects: position, normal, color (rgb), kind; indexed. */
-function prepAsset(src) {
-  const g = new THREE.BufferGeometry(), n = src.attributes.position.count;
-  g.setAttribute('position', src.attributes.position.clone());
-  if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone());
-  const col = new Float32Array(n * 3), c = src.attributes.color;
-  for (let i = 0; i < n; i++) { col[i * 3] = c ? c.getX(i) : 1; col[i * 3 + 1] = c ? c.getY(i) : 1; col[i * 3 + 2] = c ? c.getZ(i) : 1; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(n), 1));
-  // vertex-colour alpha is the ember-glow mask (eye sockets, mouth, the gaps between the ribs)
-  const glow = new Float32Array(n);
-  if (c && c.itemSize === 4) for (let i = 0; i < n; i++) glow[i] = c.getW(i);
-  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
-  if (src.index) g.setIndex(src.index.clone());
-  if (!g.attributes.normal) g.computeVertexNormals();
-  return g;
 }
 
 const kf = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -225,49 +225,64 @@ const tr = (t, f, a) => Math.sin(t * f) * a + Math.sin(t * f * 1.7 + 1.3) * a * 
 
 // ------------------------------------------------------------------ the figure
 // too tall (~2.9 m upright, ~2.7 m stooped), arms that hang past the knees, a long neck (blender/tallow_man.py matches)
-const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.8, FORE = 0.76;
-const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.46, SH_X = 0.2, HIP_X = 0.09;
+const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.74, FORE = 0.74;
+const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.36, SH_X = 0.235, HIP_X = 0.1, JAW_Y = 0.114;
 
 export class TallowModel {
   constructor() {
     this.rng = mulberry(1931);
-    this.material = makeMaterial();
+    this.material = makeMaterial(TallowModel.assets?.maps);
     this.flameMat = makeFlameMaterial();
     this.root = new THREE.Group(); this.root.name = 'TallowMan';
     this.parts = [];
     this.phase = 0; this.time = 0;
     this.moveBlend = 0; this.armBlend = 0; this.sniffBlend = 0; this.alertBlend = 0; this.deathBlend = 0; this.reachBlend = 0;
-    this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.85, chest: 1.25, neck: 1.35, head: -2.05, tilt: 0.6, shX: -2.2, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
-    this.runBlend = 0; this.breathT = 0;
+    this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.7, chest: 1.25, neck: 1.6, head: -2.5, tilt: 0.42, shX: -2.2, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
+    this.runBlend = 0; this.breathT = 0; this.jawT = 0;
     const ch = () => ({ hz: 0, hy: 0, hx: 0, ch: 0, sh: [0, 0], el: [0, 0], wr: [0, 0] });
     this.spasm = { t: 1.2, hold: 0, freeze: 0, tgt: ch(), cur: ch() };
     this.listen = { t: 0, side: 0, roll: 0 };
     this.build();
   }
 
-  /** Queue a part's geometry (in its bone's local space); all parts become one rigidly skinned mesh. */
-  mesh(geo, bone, name) {
-    const sculpt = TallowModel.assets?.parts?.[name];
-    if (sculpt) { geo.dispose(); geo = prepAsset(sculpt); }
-    this.parts.push({ geo, bone, name });
+  /** Bones in skeleton order, by the names used in tallow.glb. */
+  boneTable() {
+    const t = { hips: this.hips, chest: this.chest, neck: this.neck, head: this.head, jaw: this.jaw };
+    for (const a of this.arms) { const n = a.side > 0 ? 'P' : 'N'; t['upperArm_' + n] = a.sh; t['forearm_' + n] = a.el; t['hand_' + n] = a.wr; }
+    for (const l of this.legs) { const n = l.side > 0 ? 'P' : 'N'; t['thigh_' + n] = l.th; t['shin_' + n] = l.kn; }
+    return t;
   }
 
-  /** Merge every part into a single SkinnedMesh (1 draw call + 1 shadow call): each vertex is bound 100% to its bone. */
-  finishSkin() {
-    const bones = [this.hips, this.chest, this.neck, this.head];
-    for (const a of this.arms) bones.push(a.sh, a.el, a.wr);
-    for (const l of this.legs) bones.push(l.th, l.kn);
+  /** The sculpted body: its geometry is already in bind pose and weighted, only the bone order has to be mapped. */
+  buildSculpt(A) {
+    const table = this.boneTable(), names = Object.keys(table), map = A.bones.map((n) => names.indexOf(n));
+    const geo = A.geometry.clone(), si = geo.attributes.skinIndex, n = si.count, out = new Uint16Array(n * 4);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) out[i * 4 + k] = map[si.getComponent(i, k)];
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4));
     this.hips.updateMatrixWorld(true);
-    const ids = [];
-    for (const { geo, bone } of this.parts) { geo.applyMatrix4(bone.matrixWorld); ids.push([geo.attributes.position.count, bones.indexOf(bone)]); }
-    const geo = merge(this.parts.map(p => p.geo));
-    const n = geo.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-    let o = 0;
-    for (const [count, b] of ids) for (let i = 0; i < count; i++, o++) { si[o * 4] = b; sw[o * 4] = 1; }
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    geo.deleteAttribute('kind');
-    geo.computeBoundingSphere();
+    const R = this.rng, at = new THREE.Vector3();
+    const flames = (bone) => {
+      const p = [], ph = [], sz = [];
+      for (const v of A.flames[bone] || []) { at.copy(v).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
+      return p.length ? this.makeFlames(p, ph, sz, table[bone], bone === 'chest' ? 'flames' : 'flames-' + bone) : null;
+    };
+    this.flames = flames('chest'); this.headFlames = flames('head');
+    this.flameCount = Object.values(A.flames).reduce((s, l) => s + l.length, 0);
+    this.bindBody(geo, Object.values(table));
+  }
+
+  makeFlames(pts, phase, size, bone, name) {
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    fg.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
+    fg.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
+    const f = new THREE.Points(fg, this.flameMat);
+    f.frustumCulled = false; f.renderOrder = 2; f.name = name;
+    bone.add(f);
+    return f;
+  }
+
+  bindBody(geo, bones) {
     const body = new THREE.SkinnedMesh(geo, this.material);
     body.name = 'TallowBody'; body.castShadow = true; body.receiveShadow = false;
     body.add(this.hips);
@@ -280,6 +295,28 @@ export class TallowModel {
     this.triangles = geo.index.count / 3;
   }
 
+  /** Queue a part's geometry (in its bone's local space); all parts become one rigidly skinned mesh. */
+  mesh(geo, bone, name) {
+    this.parts.push({ geo, bone, name });
+  }
+
+  /** Procedural figure: merge every part into a single SkinnedMesh: each vertex is bound 100% to its bone. */
+  finishSkin() {
+    const bones = Object.values(this.boneTable());
+    this.hips.updateMatrixWorld(true);
+    const ids = [];
+    for (const { geo, bone } of this.parts) { geo.applyMatrix4(bone.matrixWorld); ids.push([geo.attributes.position.count, bones.indexOf(bone)]); }
+    const geo = merge(this.parts.map(p => p.geo));
+    const n = geo.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    let o = 0;
+    for (const [count, b] of ids) for (let i = 0; i < count; i++, o++) { si[o * 4] = b; sw[o * 4] = 1; }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    geo.deleteAttribute('kind');
+    geo.computeBoundingSphere();
+    this.bindBody(geo, bones);
+  }
+
   build() {
     const R = this.rng;
     const root = this.root;
@@ -288,6 +325,7 @@ export class TallowModel {
     this.chest = new THREE.Bone(); this.chest.position.set(0, 0.08, 0); this.hips.add(this.chest);
     this.neck = new THREE.Bone(); this.neck.position.set(0, CHEST_LEN - 0.04, 0.03); this.chest.add(this.neck);
     this.head = new THREE.Bone(); this.head.position.set(0, NECK_LEN, 0); this.neck.add(this.head);
+    this.jaw = new THREE.Bone(); this.jaw.position.set(0, JAW_Y, 0); this.head.add(this.jaw);
     this.arms = [1, -1].map((side) => {
       const sh = new THREE.Bone(); sh.position.set(SH_X * side, CHEST_LEN - 0.1, -0.01); this.chest.add(sh);
       const el = new THREE.Bone(); el.position.y = -UPPER; sh.add(el);
@@ -299,6 +337,8 @@ export class TallowModel {
       const kn = new THREE.Bone(); kn.position.y = -THIGH; th.add(kn);
       return { side, th, kn };
     });
+
+    if (TallowModel.assets) { this.buildSculpt(TallowModel.assets); return; }
 
     // pelvis --------------------------------------------------------------
     {
@@ -477,26 +517,8 @@ export class TallowModel {
     }
 
     // flames -------------------------------------------------------------
-    const AF = TallowModel.assets?.parts?.chest ? TallowModel.assets.flames : null;
-    const makeFlames = (pts, phase, size, bone, name) => {
-      const fg = new THREE.BufferGeometry();
-      fg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      fg.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
-      fg.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
-      const f = new THREE.Points(fg, this.flameMat);
-      f.frustumCulled = false; f.renderOrder = 2; f.name = name;
-      bone.add(f);
-      return f;
-    };
-    const fromAsset = (list) => { const p = [], ph = [], sz = []; for (const v of list || []) { p.push(v.x, v.y, v.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.035); } return [p, ph, sz]; };
-    if (AF) {
-      this.flames = makeFlames(...fromAsset(AF.chest), this.chest, 'flames');
-      if (AF.head?.length) this.headFlames = makeFlames(...fromAsset(AF.head), this.head, 'flames-head');
-      this.flameCount = (AF.chest?.length || 0) + (AF.head?.length || 0);
-    } else {
-      this.flames = makeFlames(flamePts, flamePhase, flameSize, this.chest, 'flames');
-      this.flameCount = flamePts.length / 3;
-    }
+    this.flames = this.makeFlames(flamePts, flamePhase, flameSize, this.chest, 'flames');
+    this.flameCount = flamePts.length / 3;
     this.finishSkin();
   }
 
@@ -604,6 +626,14 @@ export class TallowModel {
       this.head.rotation.z = lerp(0.22 + 0.08 * Math.sin(t * 0.7), 0, sn) + ls.roll + C.hz + 0.015 * Math.sin(t * 31) * agit;
     }
 
+    // jaw: hangs slack and shivers with the breath; all but shut while it listens, teeth ticking; torn wide in the
+    // chase and over a victim (0 = as sculpted, already a wide scream; negative closes it)
+    const tick = sn > 0.3 && Math.sin(t * 1.7) > 0.3 ? 0.05 * Math.abs(Math.sin(t * 26)) : 0;
+    const jaw = lerp(lerp(-0.14 + 0.08 * breath, -0.42, sn), 0.12 + 0.05 * Math.sin(t * 37), Math.max(run, rear * al)) + tick + (S.hold > 0 ? 0.1 * Math.abs(C.hz) : 0);
+    if (!frozen) this.jawT += (jaw - this.jawT) * kf(run > 0.3 ? 14 : 7, dt);
+    this.jaw.rotation.x = lerp(this.jawT, 0.3 + tr(t, 33, 0.03), D);
+    this.jaw.rotation.z = 0.05 * Math.sin(t * 0.9) * (1 - run) + 0.08 * D * Math.sin(t * 2.3);
+
     // arms: hanging past the knees and swinging late and limp; in the lope they reach out ahead and rake the
     // floor in turn; rearing, they lift out wide; at a locker they reach for the door
     for (const am of this.arms) {
@@ -650,14 +680,16 @@ export class TallowModel {
       }
     } else for (const am of this.arms) am.sh.rotation.y = 0;
     // close to a flashlight the pale wax blows out; darken it during the death frame
-    this.material.color.setScalar(0.32 * (1 - 0.45 * D)); // muted wax; darker still in the death frame so the flashlight does not wash it out
+    this.material.color.setScalar(this.material.map ? 0.3 * (1 - 0.1 * D) : 0.32 * (1 - 0.45 * D)); // muted wax; darker still in the death frame so the flashlight does not wash it out
 
     // flames flare when agitated; the ember inside smoulders, flickers and brightens with them
     const fu = this.flameMat.uniforms;
     fu.uTime.value = t;
     fu.uIntensity.value = 0.85 + 0.35 * al + 0.7 * D;
     const mu = this.material.userData.uniforms;
+    mu.uCandleK.value = (0.3 + 0.2 * al + 1.6 * D) * (0.9 + 0.07 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 23.9));
+    mu.uEyeK.value = 0.22 + 0.4 * al + 0.3 * D;
     mu.uRimK.value = 0.3 + 0.2 * al + 0.5 * D;
-    mu.uEmberK.value = (0.55 + 0.45 * al + 0.8 * D + 0.25 * breath) * (0.82 + 0.1 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 17.1 + 1.3));
+    mu.uEmberK.value = (this.material.map ? 1.9 : 1) * (0.55 + 0.45 * al + 0.8 * D + 0.25 * breath) * (0.82 + 0.1 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 17.1 + 1.3));
   }
 }

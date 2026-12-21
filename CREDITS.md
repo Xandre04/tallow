@@ -10,10 +10,8 @@
 None downloaded. Two file-based models were made for this project in Blender, by script, with the free `bpy`
 package (Blender is GPL; its output is ours):
 - `assets/models/locker.glb` (`blender/locker.py`)
-- `assets/models/tallow.glb`, the Tallow Man's sculpted body (`blender/tallow_man.py`; re-sculpted in round 3: taller,
-  a sinking human face with a hanging jaw, wick ribs, victims' faces and hands in the wax, an ember-glow mask in the
-  vertex alpha). `blender/preview.py` renders it on its rig for look-dev.
-- `assets/models/tallow.glb`, the Tallow Man's sculpted body (`blender/tallow_man.py`)
+- `assets/models/tallow.glb`, the Tallow Man: sculpt, textures and rig (`blender/tallow_man.py`, `blender/wax_sdf.py`;
+  `blender/preview.py` renders it). Build tools: numpy, SciPy, scikit-image (BSD), fast-simplification (MIT).
 - `assets/models/soul.glb`, the trapped souls: candle-wax figures with a dripping wax spear (`blender/soul.py`)
 - three.js addons used for it: GLTFLoader, BufferGeometryUtils, SkeletonUtils (MIT, vendored with three.js).
 

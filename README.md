@@ -123,15 +123,19 @@ The same scripts also run inside a desktop Blender (Scripting tab, or over the M
 fallback in code, so the game still runs if a `.glb` is missing.
 
 <p align="center">
-  <img src="docs/monster-render.jpg" width="30%" alt="The Tallow Man, Blender render">
-  <img src="docs/monster-face.jpg" width="40%" alt="The Tallow Man's face under the flashlight">
+  <img src="docs/monster-render.jpg" width="28%" alt="The Tallow Man, Blender render">
+  <img src="docs/monster-face.jpg" width="68%" alt="In game: its face under the flashlight, and its second form">
 </p>
 
-**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 27.5k triangles): about 2.9 m of thin,
-stooped tallow with arms past its knees, a crown of burning wicks, and a human face sliding off its skull. The jaw hangs
-open, charred wick-ribs show through the wax, and the faces and hands of its victims press out from inside. Embers glow
-in its eye socket, throat and chest. It stalks in jerky steps, cocks its head to listen, and lopes on its arms when it
-chases you. After the third fuse it changes again.
+**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 39k triangles, 2K baked textures): a
+starved, too-tall worker rendered down into his own candles. One eye has no lid and catches any light there is; the other
+is sealed under slumped wax with an ember behind it. The jaw hangs from strings of cheek and really moves: slack when it
+wanders, ticking when it listens, torn wide in a chase. Ribs, a hollow belly with a fire in it, a cape of old wax, half-burnt
+candles growing out of its skull and shoulders, and the faces and hands of its victims pressing out from inside. After the
+third fuse its skull splits open and it grows a second pair of arms.
+
+It is sculpted in code as a signed distance field (`blender/wax_sdf.py`), meshed at about 2.4 million triangles, decimated,
+skinned to 15 bones, and its colour, normal and surface maps are baked in Cycles.
 
 <p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: concept and in-engine model"></p>
 
@@ -171,10 +175,10 @@ src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heart
 src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
 src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge (spacing rules)
 src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
-assets/models/        tallow.glb (the monster's sculpted body parts), soul.glb (the trapped souls) and locker.glb, made in
+assets/models/        tallow.glb (the monster), soul.glb (the trapped souls) and locker.glb, made in
                       Blender, loaded with GLTFLoader; each has a procedural fallback
-blender/              tallow_man.py, soul.py and locker.py build those files (`pip install bpy && python blender/tallow_man.py`);
-                      preview.py renders the assembled monster with Cycles, hero.py the README banner
+blender/              tallow_man.py, soul.py and locker.py build those files (`pip install bpy scikit-image scipy
+                      fast-simplification`, then `python blender/tallow_man.py`); preview.py renders the posed monster with Cycles
 tools/                automated play-through bot used for testing (Playwright)
 ```
 
