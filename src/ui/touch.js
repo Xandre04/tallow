@@ -1,10 +1,11 @@
 // Touch controls: floating joystick on the left half, drag-to-look on the right half, buttons for every action
 // registered with { touch: true } plus a pause button. Plain DOM + pointer events; no pointer lock.
 // On when settings.touchControls is 'on', or 'auto' on a coarse-pointer device; ?touch=1 / ?touch=0 force it.
-import { listActions } from '../core/actions.js';
+import { listActions, setTouchLabels } from '../core/actions.js';
 
 const R = 56;            // joystick radius in px
 const LOOK_GAIN = 1.4;   // touch px -> mouse-equivalent px
+const MAIN = ['crouch', 'sprint', 'flashlight', 'interact']; // always at the thumb, in grid order (2 x 2)
 
 export class TouchControls {
   constructor(game) {
@@ -50,7 +51,7 @@ export class TouchControls {
 
   apply() {
     this.enabled = this.wanted;
-    this.input.touchMode = this.enabled;
+    this.input.touchMode = this.enabled; setTouchLabels(this.enabled);
     document.body.classList.toggle('touch-mode', this.enabled);
     this.layer.classList.toggle('on', this.enabled && this.game.state === 'playing');
     const ct = this.game.ui?.root?.querySelector('.click-title');
@@ -61,14 +62,41 @@ export class TouchControls {
   }
 
   buildButtons() {
-    this.btnBox.replaceChildren();
-    for (const a of listActions()) {
-      if (!a.touch || a.id === 'pause') continue;
+    const main = document.createElement('div'), items = document.createElement('div');
+    main.className = 't-main'; items.className = 't-items';
+    this.btnBox.replaceChildren(items, main);
+    this.btns = {};
+    const order = [...MAIN, ...listActions().map((a) => a.id).filter((id) => !MAIN.includes(id))];
+    for (const id of order) {
+      const a = listActions().find((x) => x.id === id);
+      if (!a?.touch || a.id === 'pause') continue;
       const b = document.createElement('button');
       b.className = 't-btn t-' + a.id; b.dataset.action = a.id;
       b.textContent = a.touchLabel || a.label;
       this.bindButton(b);
-      this.btnBox.appendChild(b);
+      (MAIN.includes(id) ? main : items).appendChild(b);
+      this.btns[id] = b;
+    }
+    this.shown = '';
+    this.refreshButtons();
+  }
+
+  /** Only offer what can be done right now: items once you carry them, breath only while hidden. */
+  refreshButtons() {
+    const g = this.game, inv = g.items?.inv || {}, hidden = !!g.player?.isHidden;
+    const key = `${hidden}|${inv.bottles}|${inv.candles}|${inv.lantern}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    const show = {
+      sprint: !hidden, crouch: !hidden, holdBreath: hidden, throw: !hidden && inv.bottles > 0, candle: !hidden && inv.candles > 0,
+      lantern: !!inv.lantern && !hidden, wind: !!inv.lantern && !hidden,
+    };
+    for (const [id, b] of Object.entries(this.btns)) {
+      const off = show[id] === false || (id in show && !show[id]);
+      if (off && this.held.has('Touch:' + id)) this.release('Touch:' + id);
+      b.classList.toggle('off', off);
+      const n = id === 'throw' ? inv.bottles : id === 'candle' ? inv.candles : 0;
+      if (id === 'throw' || id === 'candle') { const a = listActions().find((x) => x.id === id); b.replaceChildren(a.touchLabel || a.label, Object.assign(document.createElement('b'), { textContent: n || '' })); }
     }
   }
 
@@ -145,6 +173,7 @@ export class TouchControls {
 
   update() {
     if (!this.enabled || this.game.state !== 'playing') return;
+    this.refreshButtons();
     const ready = !!this.game.ui?.prompt;
     if (ready !== this.ready) { this.ready = ready; this.layer.querySelector('.t-interact')?.classList.toggle('ready', ready); }
   }

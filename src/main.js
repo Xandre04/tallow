@@ -34,10 +34,27 @@ import { HowTo } from './ui/howto.js';
 import { Tips } from './ui/tips.js';
 import { Mic } from './audio/mic.js';
 import { installFlow } from './ui/flow.js';
+import { installDiskSave } from './core/diskSave.js';
+import { Escape } from './world/escape.js';
+import { loadTallowAssets } from './enemy/model.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
+/** Loading screen: bar position 0..1 and a line of text; resolves after the browser had a chance to paint it. */
+function progress(k, text) {
+  const b = document.getElementById('boot'); if (!b) return Promise.resolve();
+  const bar = b.querySelector('.bar i'), s = b.querySelector('.s');
+  if (bar) bar.style.width = Math.round(k * 100) + '%';
+  if (s && text) s.textContent = text;
+  return new Promise((r) => { setTimeout(r, 0); });
+}
+
 async function boot() {
+  // the monster is over half of the download: fetch it first, so the bar follows real bytes (10% -> 65%)
+  const TALLOW_BYTES = 4426912;
+  await progress(0.1, 'Waking something up');
+  await loadTallowAssets(undefined, (e) => progress(0.1 + 0.55 * Math.min(1, e.loaded / (e.lengthComputable && e.total ? e.total : TALLOW_BYTES))));
+  await progress(0.67, 'Pouring the floor');
   const canvas = document.getElementById('game-canvas');
   const events = new EventBus();
   const settings = new Settings(events);
@@ -87,13 +104,14 @@ async function boot() {
   game.resume = () => {
     if (game.state !== 'paused' && game.state !== 'note') return;
     game.audio.init();
+    if (game.continuing) { game.continuing = false; if (game.level.restore(true)) return; }
     game.input.lock();
     game.setState('playing');
   };
   game.restart = () => { sessionStorage.setItem(AUTOSTART_KEY, '1'); location.reload(); };
   game.quitToMenu = () => { sessionStorage.removeItem(AUTOSTART_KEY); location.reload(); };
   game.win = () => {
-    if (game.state !== 'playing') return;
+    if (game.state !== 'playing' && game.state !== 'escaping') return;
     game.progress.endTime = game.time.elapsed;
     game.input.unlock();
     game.setState('won');
@@ -117,11 +135,13 @@ async function boot() {
   game.items = new Items(game);
 
   await game.world.init();
+  await progress(0.85, 'Hiding the fuses');
   await game.level.init();
   await game.player.init();
   await game.enemy.init();
   await game.post.init();
   await game.ui.init();
+  await progress(0.92, 'Locking the gate');
   game.controls = new ControlsUI(game); // rebinding panel, gamepad menus, touch controls
   game.story = new Story(game); await game.story.init();
   game.evacPlans = new EvacPlans(game); game.evacPlans.init(); // framed fire-evacuation plans on a few walls
@@ -138,6 +158,8 @@ async function boot() {
   game.brightness = new Brightness(game); game.calibration = new Calibration(game); game.calibration.init(); game.settingsTabs = new SettingsTabs(game);
   game.mic = new Mic(game); game.mic.init(); // opt-in microphone: your voice is a noise it hears
   installFlow(game); // New run panel (difficulty), death screen details, pause restart / wax press
+  game.escape = new Escape(game); // the lift ride before the win screen
+  installDiskSave(game); // wax-press save in localStorage + "Continue"
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
@@ -158,12 +180,13 @@ async function boot() {
   });
 
   // Warm-up: compile every shader once before the menu appears (avoids hitches on first sight of things).
+  await progress(0.97, 'It is listening');
   renderer.compile(scene, camera);
   game.post.render(0);
 
   document.getElementById('boot')?.remove();
   game.events.emit('stateChanged', { state: 'menu', prev: null });
-  if (sessionStorage.getItem(AUTOSTART_KEY)) {
+  if (sessionStorage.getItem(AUTOSTART_KEY) || game.continuing) {
     sessionStorage.removeItem(AUTOSTART_KEY);
     game.autoStarted = true;
     game.setState('paused'); // UI shows "click to continue"; first click resumes
@@ -173,12 +196,10 @@ async function boot() {
   const timer = new THREE.Timer(); timer.connect?.(document);
   let fpsAcc = 0, fpsFrames = 0;
   game.fps = 60;
-  function frame(ts) {
-    timer.update(ts);
-    const dt = Math.min(timer.getDelta(), 0.05);
+  /** One frame of game time. Tests call it directly (debug.step) to run faster than real time, without drawing. */
+  let postDt = 0; // game time since the last drawn frame
+  function step(dt, draw = true) {
     game.time.dt = dt;
-    fpsAcc += dt; fpsFrames++;
-    if (fpsAcc >= 0.5) { game.fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
     try {
       game.input.beginFrame(dt); game.controls.update(dt);
       if (game.state === 'playing') {
@@ -190,6 +211,9 @@ async function boot() {
         game.level.update(dt);
         game.story.update(dt);
         game.sanityMeter.update(dt); game.ambience.update(dt); game.lampDecay.update(dt);
+      } else if (game.state === 'escaping') {
+        game.world.update(dt);
+        game.escape.update(dt);
       } else if (game.state === 'dead') {
         game.player.updateDead?.(dt);
         game.enemy.updateDead?.(dt);
@@ -207,10 +231,19 @@ async function boot() {
       game.ui.update(dt);
       game.timer.update(dt); game.achievements.update(dt); game.captions.update(dt);
       game.tips.update(dt);
-      game.post.render(dt);
+      postDt += dt;
+      if (draw) { game.post.render(postDt); postDt = 0; }
     } catch (e) {
       console.error(e);
     }
+  }
+  game.step = step;
+  function frame(ts) {
+    timer.update(ts);
+    const raw = timer.getDelta();
+    fpsAcc += raw; fpsFrames++;
+    if (fpsAcc >= 0.5) { game.fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
+    if (!game.debug?.manual) step(Math.min(raw, 0.05));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

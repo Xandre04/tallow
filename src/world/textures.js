@@ -1,6 +1,6 @@
 // Procedural canvas textures for the level. All tileable horizontally (and vertically where they repeat).
 import * as THREE from 'three';
-import { makeRng } from './util.js';
+import { makeRng, hash3 } from './util.js';
 
 /** Tileable fBm value noise, size x size, values ~[0,1]. `freq` = lattice cells across the tile at octave 0. */
 export function noiseField(size, freq, octaves, seed, sy = size, freqY = freq) {
@@ -47,12 +47,18 @@ function putPixels(c, fn) {
   ctx.putImageData(img, 0, 0); return ctx;
 }
 
-/** Stained concrete wall, 3 m wide x 3.2 m tall (one texture per wall face). Lower green paint band, grime near floor. */
-export function wallTexture(size = 512) {
-  const c = canvas(size);
-  const n1 = noiseField(size, 6, 5, 11), n2 = noiseField(size, 3, 3, 12), n3 = noiseField(size, 24, 2, 13);
-  const streak = noiseField(size, 40, 2, 14, size, 2);
-  const chip = noiseField(size, 10, 4, 15);
+/**
+ * Stained wall, 3 m wide x 3.2 m tall (one texture per wall face), grime near the floor. `style` is the finish:
+ * 'green' | 'ochre' | 'blue' painted band over concrete, 'brick', 'tile' (white glazed, shoulder high), 'wood' (panelling and old wallpaper).
+ */
+const PAINT = { green: [0.27, 0.36, 0.29], ochre: [0.42, 0.31, 0.14], blue: [0.2, 0.29, 0.36] };
+let _wallNoise = null; // shared by all the finishes
+export function wallTexture(size = 512, style = 'green') {
+  const c = canvas(size), PC = PAINT[style];
+  if (_wallNoise?.size !== size) {
+    _wallNoise = { size, n1: noiseField(size, 6, 5, 11), n2: noiseField(size, 3, 3, 12), n3: noiseField(size, 24, 2, 13), streak: noiseField(size, 40, 2, 14, size, 2), chip: noiseField(size, 10, 4, 15) };
+  }
+  const { n1, n2, n3, streak, chip } = _wallNoise;
   const H = size;
   const ctx = putPixels(c, (x, y, o) => {
     const i = y * size + x; const h = 1 - y / H; // 0 floor .. 1 ceiling
@@ -60,10 +66,10 @@ export function wallTexture(size = 512) {
     let r = L * 0.98, g = L, b = L * 0.9;
     // lower painted band (old institutional green), flaking: where the paint has come away the plaster under it is
     // darker and dirtier than the wall above, with a shadowed lip where the paint film lifts (soft edges, no cut-outs)
-    if (h < 0.36) {
+    if (PC && h < 0.36) {
       const c = chip[i], paint = 1 - sstep(0.655, 0.675, c);           // 1 = paint, 0 = bare plaster
       const p = 0.85 + (n1[i] - 0.5) * 0.3 + (n3[i] - 0.5) * 0.1;
-      const pr = 0.27 * p, pg = 0.36 * p, pb = 0.29 * p;
+      const pr = PC[0] * p, pg = PC[1] * p, pb = PC[2] * p;
       const bare = 0.62 + (n3[i] - 0.5) * 0.3;                          // stained plaster under the paint
       const lr = r * bare * 0.92, lg = g * bare * 0.86, lb = b * bare * 0.74;
       r = pr * paint + lr * (1 - paint); g = pg * paint + lg * (1 - paint); b = pb * paint + lb * (1 - paint);
@@ -72,7 +78,31 @@ export function wallTexture(size = 512) {
       const hi = Math.exp(-(((c - 0.645) / 0.006) ** 2)) * 0.25;           // and catches light on the paint side
       r += hi * 0.12; g += hi * 0.15; b += hi * 0.12;
     }
-    if (Math.abs(h - 0.36) < 0.008) { r *= 0.45; g *= 0.45; b *= 0.45; }
+    if (PC && Math.abs(h - 0.36) < 0.008) { r *= 0.45; g *= 0.45; b *= 0.45; }
+    const fine = 0.86 + (n1[i] - 0.5) * 0.5 + (n3[i] - 0.5) * 0.2;
+    if (style === 'brick') { // 12 bricks x 40 courses, half bond, sooty; some faces spalled
+      const row = Math.floor(y / size * 40), bw = size / 12, bh = size / 40, fx = (x + (row % 2) * bw / 2) % size, col = Math.floor(fx / bw);
+      const ex = Math.min(fx - col * bw, bw - (fx - col * bw)), ey = Math.min(y - row * bh, bh - (y - row * bh)), v = hash3(col, row, 31);
+      const m = sstep(0.6, 1.9, Math.min(ex, ey) + (n3[i] - 0.5) * 1.2), t = (0.72 + 0.5 * v) * fine * (hash3(row, col, 32) < 0.07 ? 0.55 : 1);
+      r = 0.2 * fine * (1 - m) + 0.44 * t * m; g = 0.18 * fine * (1 - m) + 0.235 * t * m; b = 0.155 * fine * (1 - m) + 0.165 * t * m;
+    } else if (style === 'tile' && y >= size * 0.4) { // 20 x 20 to the tile sheet, yellowed glaze, a dark border course, some fallen off
+      const ts = size / 20, col = Math.floor(x / ts), row = Math.floor(y / ts), lx = x - col * ts, ly = y - row * ts, e = Math.min(lx, ly, ts - lx, ts - ly), v = hash3(col, row, 41);
+      if (e < 1.1) { r = 0.17; g = 0.165; b = 0.14; }
+      else if (v < 0.05) { const q = 0.3 * fine; r = q; g = q * 0.94; b = q * 0.82; }
+      else if (row === 8) { const q = (0.8 + 0.3 * v) * fine; r = 0.1 * q; g = 0.17 * q; b = 0.15 * q; }
+      else { const q = (0.86 + 0.16 * v) * fine * (e < 2.3 ? 1.1 : 1); r = 0.6 * q; g = 0.585 * q; b = 0.48 * q; }
+    } else if (style === 'wood') {
+      if (h < 0.42) { // boards, a dado rail and a skirting board
+        const bw = size / 16, col = Math.floor(x / bw), lx = x - col * bw, v = hash3(col, 5, 51);
+        const grain = 0.8 + 0.4 * (streak[i] - 0.5) + 0.25 * (n3[i] - 0.5); let q = (0.75 + 0.4 * v) * grain * (lx < 1.3 ? 0.35 : lx < 2.6 ? 1.2 : 1);
+        if (h > 0.385) q = grain * (h > 0.412 ? 1.25 : h < 0.39 ? 0.45 : 1); else if (h < 0.06) q = grain * (h > 0.054 ? 0.5 : 0.9);
+        r = 0.33 * q; g = 0.205 * q; b = 0.115 * q;
+      } else { // striped paper, browned, coming away in patches
+        const st = Math.floor(x / (size / 24)) % 2, dot = Math.hypot((x % (size / 12)) - size / 24, ((y + (Math.floor(x / (size / 12)) % 2) * 20) % 40) - 20) < 4;
+        const q = fine * (st ? 0.92 : 1.05) * (dot ? 0.75 : 1), bare = sstep(0.63, 0.66, chip[i]);
+        r = 0.42 * q * (1 - bare) + r * 0.75 * bare; g = 0.36 * q * (1 - bare) + g * 0.7 * bare; b = 0.24 * q * (1 - bare) + b * 0.62 * bare;
+      }
+    }
     // water streaks from the top
     const s = sstep(0.55, 0.85, streak[i]) * (0.4 + 0.6 * h) * n2[i];
     r *= 1 - 0.45 * s; g *= 1 - 0.4 * s; b *= 1 - 0.5 * s;
@@ -88,7 +118,7 @@ export function wallTexture(size = 512) {
   // formwork seams + wax drips (vector pass)
   const rng = makeRng(16);
   ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
-  for (const yy of [0.33, 0.66]) { ctx.beginPath(); ctx.moveTo(0, H * yy); ctx.lineTo(size, H * yy + 2); ctx.stroke(); }
+  if (PC) for (const yy of [0.33, 0.66]) { ctx.beginPath(); ctx.moveTo(0, H * yy); ctx.lineTo(size, H * yy + 2); ctx.stroke(); }
   for (let k = 0; k < 5; k++) {
     const x = 20 + rng() * (size - 40), y0 = H * (0.05 + rng() * 0.3), len = 40 + rng() * 160;
     // a run of wax: smeared where it started, narrowing as it ran, a bead where it set

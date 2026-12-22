@@ -9,6 +9,7 @@ import { NOTES } from './notes.js';
 import { pickRunLayout, runRng, seedFromUrl } from './layout.js';
 import { Keypad } from '../ui/keypad.js';
 import { getSaves } from '../core/saves.js';
+import { isContinuing, readRun } from '../core/diskSave.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SAVE_USES = 3;
@@ -19,7 +20,8 @@ const FUSE_GLOW = new THREE.Color(0x7dffa0);
 export class Level {
   constructor(game) {
     this.game = game;
-    this.seed = seedFromUrl();
+    // every run has a seed, so "Continue" can rebuild the same floor (src/core/diskSave.js)
+    this.seed = seedFromUrl() ?? (isContinuing() ? readRun().seed : Math.floor(Math.random() * 4294967296));
     const rng = runRng(this.seed);
     this.rng = rng;
     const grid = game.grid;

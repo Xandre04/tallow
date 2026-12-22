@@ -6,6 +6,9 @@ export function installDebug(game) {
   const { grid } = game;
   game.debug = {
     god: false,
+    manual: false, // true = the page's own loop stands still and only step() moves the game (fast, exact tests)
+    /** Run `seconds` of game time right now in `dt` steps; draws only the last frame (draw = false: none). */
+    step(seconds, dt = 1 / 30, draw = true) { const n = Math.max(1, Math.round(seconds / dt)); for (let i = 0; i < n; i++) game.step(dt, draw && i === n - 1); return game.state; },
     teleport(cx, cz, yaw) {
       const w = grid.cellToWorld(cx, cz);
       game.player.position.set(w.x, 0, w.z);

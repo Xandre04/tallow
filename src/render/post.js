@@ -87,7 +87,7 @@ const FilmShader = {
       float vStart = 0.42 - uMad * 0.08 - uFear * 0.12 - uPulse * 0.06 - uHide * 0.22;
       float vEnd = 1.15 - uFear * 0.2 - uHide * 0.45;
       float vig = 1.0 - smoothstep(vStart, vEnd, vr);
-      vig = mix(1.0, vig, 0.82 + uHide * 0.18);
+      vig = mix(1.0, vig, 0.68 + uHide * 0.32);
       col *= vig;
 
       // brightness compensation so post on/off look equally bright
@@ -162,10 +162,11 @@ export class PostFX {
       case 'apparition': this.shock = 1; this.noise = Math.max(this.noise, 0.5); this.distort = Math.max(this.distort || 0, 0.4); break;
       case 'surge': this.flash = 0.3; this.u?.uFlashColor.value.setRGB(0.75, 0.85, 1.0); this.dark = Math.max(this.dark, 0.9); this.shock = Math.max(this.shock, 0.8); break;
       case 'blackout': this.dark = Math.max(this.dark, 0.8); this.shock = Math.max(this.shock, 0.5); break;
+      case 'gutter': this.dark = Math.max(this.dark, 0.35); this.shock = Math.max(this.shock, 0.4); break;
+      case 'breath': case 'blink': break; // sound and darkness do the work
       case 'slam': this.shock = Math.max(this.shock, 0.6); this.noise = Math.max(this.noise, 0.15); break;
       case 'death':
         this.deathTime = 0; this.shock = 1; this.distort = 1; this.noise = 1;
-        this.flash = 0.35; this.u?.uFlashColor.value.setRGB(1.0, 0.25, 0.18);
         break;
       default: this.shock = Math.max(this.shock, 0.5);
     }
@@ -192,13 +193,11 @@ export class PostFX {
     this.shock *= e(3.5); this.dark *= e(2.2);
     if (this.deathTime >= 0) {
       this.deathTime += dt;
-      // white/red strobe for the first moments, then heavy settled distortion
-      const dtm = this.deathTime;
-      const strobe = dtm < 0.6 ? (Math.sin(dtm * 60) > 0 ? 1 : 0.3) : 0;
-      if (dtm < 0.6) u.uFlashColor.value.setRGB(1.0, strobe > 0.5 ? 0.9 : 0.12, strobe > 0.5 ? 0.85 : 0.08);
-      this.flash = dtm < 0.6 ? 0.3 * strobe : this.flash * e(2.5);
-      this.distort = Math.max(0.35, this.distort * e(1.2));
-      this.noise = Math.max(0.25, this.noise * e(1.0));
+      // one red flash (no strobe), gone in half a second; the picture settles so his face stays readable
+      u.uFlashColor.value.setRGB(1.0, 0.12, 0.08);
+      this.flash = 0.22 * Math.exp(-this.deathTime * 7);
+      this.distort = Math.max(0.18, this.distort * e(2.6));
+      this.noise = Math.max(0.18, this.noise * e(2));
       if (this.game.state !== 'dead') { this.deathTime = -1; }
     } else {
       this.flash *= e(3); this.distort *= e(2); this.noise *= e(2);

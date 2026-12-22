@@ -45,7 +45,7 @@ export class Player {
     this.yaw = -Math.PI * 0.5 - 0.3;
 
     // Flashlight: SpotLight attached to the camera, aimed via a target in front of it.
-    const fl = new THREE.SpotLight(0xfff1d6, 0, 30, THREE.MathUtils.degToRad(32), 0.7, 1.6);
+    const fl = new THREE.SpotLight(0xfff1d6, 0, 30, THREE.MathUtils.degToRad(34), 0.75, 1.35);
     this.beam = beamCookie(); // hotspot + spill + reflector rings (needs the light's shadow map, so Medium/High only)
     fl.position.set(0.18, -0.15, 0.1);
     fl.target.position.set(0.05, -0.2, -5);
@@ -54,7 +54,7 @@ export class Player {
     fl.shadow.bias = -0.0005; fl.shadow.normalBias = 0.02;
     this.flashlight = fl;
     // Tiny fill so the player sees their immediate surroundings a little even with the light off.
-    this.fill = new THREE.PointLight(0x8090a0, 0.25, 4.5, 2);
+    this.fill = new THREE.PointLight(0x8090a0, 1.1, 7, 1.8);
     camera.add(this.fill);
     this.applyQuality();
     this.game.events.on('settingsChanged', ({ key }) => { if (key === 'quality') this.applyQuality(); });
@@ -195,8 +195,8 @@ export class Player {
     if (this.flashlightOn) {
       // the eye adapts: a wall or the floor right in front would wash out to white, so the beam eases off up close
       const near = this.beamDistance();
-      this.beamDim = THREE.MathUtils.lerp(this.beamDim ?? 1, 0.4 + 0.6 * THREE.MathUtils.smoothstep(near, 0.5, 2.8), 1 - Math.exp(-8 * dt));
-      I = 54 * this.beamDim;
+      this.beamDim = THREE.MathUtils.lerp(this.beamDim ?? 1, 0.3 + 0.7 * THREE.MathUtils.smoothstep(near, 0.5, 3.2), 1 - Math.exp(-8 * dt));
+      I = 125 * this.beamDim;
       if (this.battery < 0.15) I *= 0.35 + 0.65 * (Math.random() < 0.08 ? Math.random() * 0.5 : 1) * (this.battery / 0.15 * 0.6 + 0.4);
     }
     // Death frame: the light is dropped and stutters, so the thing above you is half-seen, not floodlit.
@@ -210,9 +210,9 @@ export class Player {
     const f = this.forward, e = this.eye, grid = this.game.grid;
     let d = f.y < -0.05 ? e.y / -f.y : 6;
     const h = Math.hypot(f.x, f.z) || 1;
-    for (let s = 0.25; s < d; s += 0.25) { // ponytail: grid walls only, props and doors don't dim it
+    for (let s = 0.25; s < d; s += 0.25) { // ponytail: walls and big props (vats, shelves, crates) only
       const c = grid.worldToCell(e.x + f.x / h * s, e.z + f.z / h * s);
-      if (grid.blocksSight(c.x, c.z)) { d = s / h; break; }
+      if (grid.blocksSight(c.x, c.z) || grid.get(c.x, c.z) === 'C') { d = s / h; break; }
     }
     return d;
   }

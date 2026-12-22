@@ -12,12 +12,25 @@ import { ScareDirector } from './scares.js';
 import { loadGeometries } from './assets.js';
 import { HideSpots } from './hideSpots.js';
 import { Doors } from './doors.js';
+import { regionAtCell } from '../core/regions.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W (z-1 is "north")
 const CHUNK_X = 15, CHUNK_Z = 17;               // chunk size in cells (3 x 2 chunks for the 45 x 33 map)
 const CASTERS = new Set(['rust', 'wood', 'wax', 'metal']);
 const GLOBAL_MATS = new Set(['signs']);
 const FLOOR_MAT = { tile: 'floor', concrete: 'floorConcrete', metal: 'floorMetal', wood: 'floorWood' };         // tiny batches kept in one mesh
+// Wall finish by room (names from src/core/regions.js; corridors and anything not listed keep the green paint)
+const WALL_STYLES = {
+  wallBrick: { style: 'brick' }, wallTile: { style: 'tile', mat: { roughness: 0.5 } }, wallWood: { style: 'wood', mat: { roughness: 0.8 } },
+  wallOchre: { style: 'ochre' }, wallBlue: { style: 'blue' },
+};
+const ROOM_WALLS = {
+  'Vat Hall': 'wallBrick', 'Rendering Floor': 'wallBrick', 'Boiler House': 'wallBrick', 'Boiler Annex': 'wallBrick', 'Service Tunnel': 'wallBrick',
+  'Changing Room': 'wallTile', 'Wash Room': 'wallTile', 'Canteen': 'wallTile', 'Cold Store': 'wallTile',
+  'Offices': 'wallWood', 'Foreman\'s Office': 'wallWood', 'Records Room': 'wallWood',
+  'Wick Room': 'wallOchre', 'Packing Room': 'wallOchre', 'Stock Room': 'wallOchre', 'Moulding Room': 'wallOchre',
+  'Dye Room': 'wallBlue', 'Pump Room': 'wallBlue', 'Store Cupboard': 'wallBlue',
+};
 const INTERACT_DIST2 = 2.5 * 2.5;
 const FUSE_GLOW = new THREE.Color(0x7dffa0);
 
@@ -132,7 +145,7 @@ export class World {
     this.doors = new Doors(game, this); this.doors.init(); // doors in doorways (src/world/doors.js)
 
     // ---- lighting ----
-    this.hemi = new THREE.HemisphereLight(0x5a6a66, 0x1a140c, 0.05);
+    this.hemi = new THREE.HemisphereLight(0x6a7a78, 0x3a2e20, 4.2);
     scene.add(this.hemi);
     scene.fog = new THREE.FogExp2(0x070908, 0.06);
     scene.background = new THREE.Color(0x070908);
@@ -150,7 +163,8 @@ export class World {
 
   makeMaterials() {
     const aniso = Math.min(8, this.game.renderer.capabilities.getMaxAnisotropy?.() || 1);
-    const wall = TX.wallTexture(512); wall.anisotropy = aniso;
+    const W = (style) => { const t = TX.wallTexture(512, style); t.anisotropy = aniso; return t; };
+    const wall = W('green');
     const fl = TX.floorTextures(512); fl.map.anisotropy = aniso; fl.rough.anisotropy = aniso;
     const fcon = TX.concreteFloorTexture(512), fmet = TX.treadPlateTexture(512), fwood = TX.plankFloorTexture(512);
     for (const t of [fcon, fmet, fwood]) t.anisotropy = aniso;
@@ -158,12 +172,13 @@ export class World {
     const S = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o });
     this.mats = {
       wall: S({ map: wall, bumpMap: wall, bumpScale: 2.5, roughness: 0.93 }),
+      ...Object.fromEntries(Object.entries(WALL_STYLES).map(([name, o]) => { const t = W(o.style); return [name, S({ map: t, bumpMap: t, bumpScale: 2.5, roughness: 0.93, ...o.mat })]; })),
       floor: S({ map: fl.map, roughnessMap: fl.rough, roughness: 1, bumpMap: fl.map, bumpScale: 1.5 }),
       floorConcrete: S({ map: fcon, bumpMap: fcon, bumpScale: 1.5, roughness: 0.9 }),
       floorMetal: S({ map: fmet, bumpMap: fmet, bumpScale: 3, roughness: 0.55, metalness: 0.45 }),
       floorWood: S({ map: fwood, bumpMap: fwood, bumpScale: 2, roughness: 0.82 }),
       ceil: S({ map: ceil, bumpMap: ceil, bumpScale: 1.5, roughness: 0.97 }),
-      rust: S({ map: rust, bumpMap: rust, bumpScale: 2, roughness: 0.78, metalness: 0.35 }),
+      rust: S({ color: 0xa9b3ae, map: rust, bumpMap: rust, bumpScale: 2, roughness: 0.78, metalness: 0.35 }),
       wood: S({ map: wood, bumpMap: wood, bumpScale: 1.5, roughness: 0.88 }),
       wax: S({ map: wax, roughness: 0.42, emissive: 0x1a160c, emissiveIntensity: 0.25 }),
       metal: S({ map: locker, bumpMap: locker, bumpScale: 1.5, roughness: 0.62, metalness: 0.4 }),
@@ -220,7 +235,7 @@ export class World {
     const v0 = y0 / this.H, v1 = y1 / this.H;
     const flip = rng() < 0.5; const u0 = flip ? 1 : 0, u1 = flip ? 0 : 1;
     const col = (k) => [tint[0] * k, tint[1] * k, tint[2] * k];
-    this.batch('wall', bx, bz).quad(a, b, c, d, dx, 0, dz, [u0, v0, u1, v0, u1, v1, u0, v1], [col(leftC), col(rightC), col(rightC), col(leftC)]);
+    this.batch(ROOM_WALLS[regionAtCell(ox, oz)] || 'wall', bx, bz).quad(a, b, c, d, dx, 0, dz, [u0, v0, u1, v0, u1, v1, u0, v1], [col(leftC), col(rightC), col(rightC), col(leftC)]);
   }
 
   // ---------------------------------------------------------------- set dressing
@@ -515,7 +530,8 @@ export class World {
         const pr = game.progress;
         if (pr.fuses < pr.totalFuses) {
           game.events.emit('message', { text: pr.fuses === 0 ? 'The fuse panel is empty. The lift needs power (0 / 5 fuses).' : `The lift needs power (${pr.fuses} / ${pr.totalFuses} fuses)`, duration: 3 });
-        } else game.win();
+        } else if (game.escape) game.escape.start(); // the ride up, then game.win()
+        else game.win();
       },
     };
     this.exitInteractable = it; this.interactables.push(it);
@@ -797,8 +813,12 @@ export class World {
     gp.needsUpdate = true;
     // candle flames flicker
     const fc = this.flamePts.geometry.attributes.color, fa = fc.array, ph = this.flamePhase;
+    const gu = this.gutter, fp = this.flamePts.geometry.attributes.position.array; // blown out by a scare: gone at once, back slowly
+    if (gu) gu.t -= dt;
+    const go = gu ? Math.max(0, Math.min(1, gu.t / 4)) : 0;
     for (let i = 0; i < ph.length; i++) {
-      const k = 0.75 + 0.15 * Math.sin(t * 9 + ph[i]) + 0.1 * Math.sin(t * 23 + ph[i] * 2);
+      let k = 0.75 + 0.15 * Math.sin(t * 9 + ph[i]) + 0.1 * Math.sin(t * 23 + ph[i] * 2);
+      if (go > 0) { const dx = fp[i * 3] - gu.x, dz = fp[i * 3 + 2] - gu.z; if (dx * dx + dz * dz < gu.r * gu.r) k *= 1 - go; }
       fa[i * 3] = 1.0 * k; fa[i * 3 + 1] = 0.62 * k; fa[i * 3 + 2] = 0.25 * k;
     }
     fc.needsUpdate = true;

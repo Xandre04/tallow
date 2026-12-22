@@ -56,10 +56,11 @@
     radial-gradient(ellipse 70% 60% at 50% 45%, rgba(0,0,0,.25) 0%, rgba(0,0,0,.72) 60%, rgba(0,0,0,.97) 100%),
     linear-gradient(180deg, rgba(10,9,6,.5), rgba(0,0,0,.6));
 }
-.tallow-ui .menu-inner { text-align: center; padding: 2vh 4vw; }
+.tallow-ui .menu-inner { text-align: center; padding: 2vh 4vw; max-width: 100vw; }
+.tallow-ui .btn small { display: block; margin-top: .55em; font: italic 13px var(--serif); letter-spacing: .04em; text-transform: none; color: var(--faint); }
 .tallow-ui .title {
   margin: 0;
-  font: 400 clamp(64px, 17vh, 190px)/0.95 var(--serif);
+  font: 400 min(clamp(64px, 17vh, 190px), 15vw)/0.95 var(--serif); /* 15vw: the six spaced letters fit a phone held upright */
   letter-spacing: .16em; padding-left: .16em;
   color: #e9dcb8;
   text-shadow: 0 0 18px rgba(255, 176, 74, .35), 0 0 60px rgba(255, 140, 40, .18), 0 2px 0 #000;
@@ -152,7 +153,11 @@
 /* ---------- death / win ---------- */
 .tallow-ui .end { transition: opacity 1.4s ease, visibility 0s linear 1.4s; }
 .tallow-ui .end.on { transition: opacity 1.4s ease, visibility 0s; }
-.tallow-ui .death { background: radial-gradient(ellipse at center, rgba(40, 3, 2, .82), rgba(0,0,0,.97) 70%); }
+/* the text sits low on a dark band, so the thing leaning over you stays in view above it */
+.tallow-ui .death { align-items: flex-end; background: linear-gradient(180deg, transparent 30%, rgba(10, 1, 1, .72) 58%, rgba(0,0,0,.95) 80%); }
+.tallow-ui .death .end-title { font-size: min(clamp(30px, 6.5vh, 68px), 8vw); }
+.tallow-ui .death .stats { margin: 2.4vh 0 0; }
+.tallow-ui .death .buttons { margin-top: 1vh; }
 .tallow-ui .win { background: radial-gradient(ellipse at center, #0b0b09, #000 70%); }
 .tallow-ui .end-inner { text-align: center; padding: 4vh 4vw; }
 .tallow-ui .end-title {
@@ -267,4 +272,15 @@
 }
 @media (max-width: 700px) {
   .tallow-ui .howto { grid-template-columns: 1fr; }
+  .tallow-ui .end-title { font-size: min(clamp(36px, 9vh, 96px), 10vw); }
+  .tallow-ui .prompt { white-space: normal; width: max-content; max-width: 70vw; text-align: center; }
+}
+/* phone held sideways: the menu in two columns, so every entry is on screen */
+@media (max-height: 480px) {
+  .tallow-ui .menu .title { font-size: 56px; }
+  .tallow-ui .menu .hook { margin: .5em 0 0; }
+  .tallow-ui .menu .buttons { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; align-items: center; }
+  .tallow-ui .menu .hint { display: none; }
+  .tallow-ui .death { background: linear-gradient(180deg, transparent 5%, rgba(10, 1, 1, .72) 45%, rgba(0,0,0,.95) 75%); }
+  .tallow-ui .death .stats { margin-top: 1vh; gap: 18px; }
 }

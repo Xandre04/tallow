@@ -60,7 +60,7 @@ export class AudioSystem {
     on('scare', (p) => this.onScare(p));
     on('enemySpotted', () => this.playSfx('chase'));
     on('playerDied', () => this.playDeath());
-    on('playerWon', () => this.playSfx('win'));
+    on('playerWon', () => { if (!this.game.escape?.motor) this.playSfx('win'); }); // the ride already played it
     on('settingsChanged', (p) => { if (p.key === 'volume') this.applyVolume(); });
 
     // Belt and braces for the autoplay policy: any gesture on the page initialises / resumes audio
@@ -315,6 +315,7 @@ export class AudioSystem {
       this.playSfx('surge');
       if (at) setTimeout(() => this.playSfx('howl', at), 2600);
     }
+    else if (k === 'gutter' || k === 'breath') this.playSfx(k, at);
     else if (k === 'glimpse') this.playSfx('glimpse');
     else if (k === 'blackout') this.playSfx('blackout');
     else if (k === 'death') this.playDeath();

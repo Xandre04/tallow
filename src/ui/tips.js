@@ -5,7 +5,7 @@
 // Not spammy: tips queue and show one at a time, only while no other subtitle is up, at least GAP seconds apart,
 // never during or right after a chase, never with the Tallow Man close, never during the intro.
 // Key names come from the action map at the moment the tip is shown, so rebinding updates them.
-import { keyLabel } from '../core/actions.js';
+import { actionLabel } from '../core/actions.js';
 import { DEFAULT_SETTINGS } from '../core/settings.js';
 import { load, save } from './meta-common.js';
 
@@ -19,7 +19,7 @@ const NEAR_ENEMY = 8;       // metres: no tips with it this close
 const SCAN_EVERY = 0.2;     // seconds between looks at what the player faces
 const NEAR_TTL = 8;         // a queued "you are at X" tip is dropped if not shown within this (it re-arms next visit)
 
-const K = (id) => `[${keyLabel(id) || '?'}]`;
+const K = (id) => `[${actionLabel(id)}]`;
 
 /** id -> { text(), dur, kinds?: interactable kinds that trigger it when faced } */
 export const TIPS = {

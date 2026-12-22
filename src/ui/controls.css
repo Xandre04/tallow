@@ -37,8 +37,15 @@
 .touch-layer .t-knob { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(216, 210, 192, .3); }
 .touch-layer .t-buttons {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(2, 64px); gap: 12px; direction: rtl; pointer-events: none;
+  display: flex; flex-direction: row; align-items: flex-end; gap: 12px; pointer-events: none;
 }
+/* the four you always need nearest the thumb; carried items beside them (sideways) or above them (upright) */
+.touch-layer .t-main { display: grid; grid-template-columns: 64px 76px; gap: 12px; justify-items: center; align-items: center; }
+.touch-layer .t-items { display: grid; grid-template-columns: repeat(2, 64px); gap: 12px; direction: rtl; }
+@media (orientation: portrait) { .touch-layer .t-buttons { flex-direction: column; } }
+@media (max-height: 340px) { .touch-layer .t-buttons { transform: scale(.85); transform-origin: 100% 100%; } }
+.touch-layer .t-btn.off { display: none; }
+.touch-layer .t-btn b { display: block; font-weight: 400; color: #e2c98a; }
 .touch-layer .t-btn {
   pointer-events: auto; direction: ltr; width: 64px; height: 64px; border-radius: 50%; touch-action: none;
   font: 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .1em; text-transform: uppercase;
@@ -52,3 +59,9 @@ body.touch-mode .tallow-ui .btn { padding: .9em 1.8em; }
 body.touch-mode .tallow-ui .bind-key { min-height: 36px; }
 body.touch-mode .tallow-ui select { min-height: 34px; }
 body.touch-mode .tallow-ui #hud-crosshair { opacity: .6; }
+/* the item buttons show the counts themselves; the lantern's charge bar moves out from under the thumb */
+body.touch-mode .tallow-ui .hud-items { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 58px); }
+body.touch-mode .tallow-ui #hud-bottles, body.touch-mode .tallow-ui #hud-candles, body.touch-mode .tallow-ui .hud-items .k { display: none; }
+body.touch-mode .tallow-ui .hud-items .items-hint { display: none; }
+@media (orientation: portrait) { body.touch-mode .tallow-ui .subtitle { bottom: auto; top: 17vh; } }
+.touch-layer .t-main .t-btn.off { display: block; visibility: hidden; } /* keep the thumb grid still */

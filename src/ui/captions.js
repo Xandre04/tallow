@@ -28,6 +28,10 @@ const SFX_CAPTIONS = {
   knock: { text: 'Three heavy knocks on the locker', cd: 3, pr: 3, nodir: true },
   lampBurst: { text: 'Glass shatters', cd: 2, pr: 3 },
   apparition: { text: 'Dry hiss', cd: 3, pr: 3 },
+  gutter: { text: 'A gust snuffs out the candles', cd: 3, pr: 3 },
+  breath: { text: 'Something breathes out', cd: 3, pr: 3 },
+  gateDrag: { text: 'The lift gate rattles shut', cd: 3, pr: 3 },
+  gateHit: { text: 'It slams into the gate', cd: 0.3, pr: 4 },
   surge: { text: 'Switchgear whines and bangs', cd: 3, pr: 3 },
   blackout: { text: 'Power cuts out', cd: 3, pr: 2 },
   glimpse: { text: 'Lights buzz and die', cd: 3, pr: 2 },
@@ -105,7 +109,7 @@ export class Captions {
   add(text, opts = {}) {
     if (!text || !this.enabled || !this.box) return;
     const st = this.game.state;
-    if (st !== 'playing' && st !== 'note' && !opts.always) return;
+    if (st !== 'playing' && st !== 'note' && st !== 'escaping' && !opts.always) return;
     let t = String(text).trim();
     if (t.startsWith('[') && t.endsWith(']')) t = t.slice(1, -1);
     let dir = opts.dir;

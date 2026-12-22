@@ -3,6 +3,9 @@
 //  - each scare fires at most once (the lamp burst at most twice), never the same kind twice in a row;
 //  - at least MIN_GAP seconds of play between any two scares (the fuses-complete surge only waits a short GAP_SCRIPTED);
 //  - none fire while the monster is chasing you: the real threat is scarier than a fake one.
+// On top of those, each run is dealt 3 of the 4 cards in DECK in random order, at random gaps, so replays differ:
+//  'blink' (the torch dies; when it comes back something is standing there), 'gutter' (the candles round you blow out),
+//  'doorShut' (an open door behind you slams), 'breath' (someone breathes out at your neck).
 // Kinds: 'knock' (event: hiding in a locker), 'lampBurst' (random, walking under a lit lamp), 'apparition' (scripted:
 // armed after fuse 2, fires when the beam looks down a long corridor), 'surge' (event: all fuses found).
 import * as THREE from 'three';
@@ -10,6 +13,8 @@ import { TallowModel, loadTallowAssets } from '../enemy/model.js';
 import { getSaves } from '../core/saves.js';
 
 const MIN_GAP = 70, GAP_SCRIPTED = 8;
+const DECK = ['blink', 'gutter', 'doorShut', 'breath'], DEALT = 3;
+const BLINK_DARK = 1.3, BLINK_SHOW = 0.5;
 const _v = new THREE.Vector3();
 
 export class ScareDirector {
@@ -18,6 +23,9 @@ export class ScareDirector {
     this.lastT = -999; this.lastKind = null;
     this.done = { knock: false, apparition: false, surge: false };
     this.bursts = 0;
+    this.deck = DECK.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, DEALT).map((x) => x[1]);
+    this.nextCard = 120 + Math.random() * 90; // play time (s) before the first one
+    this.blinkT = 0;
     this.hideTimer = -1; this.knockArmed = false;
     this.apparitionArmed = false; this.appT = 0;
     this.checkT = 0;
@@ -28,12 +36,14 @@ export class ScareDirector {
   // ---- wax-press save (src/core/saves.js): which scares are spent / armed, including the world's two scripted ones.
   // The spacing clock (lastT) is not rolled back: the death scare just reset it, so nothing fires right after a restore.
   saveState() {
-    return { done: { ...this.done }, bursts: this.bursts, armed: this.apparitionArmed, lastKind: this.lastKind, world: { ...this.world.scaresDone } };
+    return { done: { ...this.done }, bursts: this.bursts, armed: this.apparitionArmed, lastKind: this.lastKind, deck: [...this.deck], world: { ...this.world.scaresDone } };
   }
 
   restoreState(d) {
     Object.assign(this.done, d.done); this.bursts = d.bursts; this.apparitionArmed = d.armed; this.lastKind = d.lastKind;
     Object.assign(this.world.scaresDone, d.world);
+    if (d.deck) this.deck = [...d.deck];
+    this.nextCard = this.now + MIN_GAP + Math.random() * 60; this.blinkT = 0; this.world.gutter = null;
     // pending one-shots die with the timeline they belonged to
     this.hideTimer = -1; this.surgeTimer = 0; this.appT = 0;
     if (this.app) this.app.root.visible = false;
@@ -120,7 +130,9 @@ export class ScareDirector {
       this.checkT = 0.5;
       this.tryLampBurst();
       if (this.apparitionArmed && !this.done.apparition) this.tryApparition();
+      this.tryCard();
     }
+    this.updateBlink(dt);
     this.updateApparition(dt);
     this.updateSparks(dt);
   }
@@ -166,6 +178,84 @@ export class ScareDirector {
     }
   }
 
+  /** Play the next dealt card that fits where you are now. */
+  tryCard() {
+    if (!this.deck.length || this.now < this.nextCard || this.game.player.isHidden) return;
+    for (const kind of this.deck) {
+      if (!this.canFire(kind) || !this['fire_' + kind]()) continue;
+      this.deck.splice(this.deck.indexOf(kind), 1);
+      this.nextCard = this.now + MIN_GAP + 20 + Math.random() * 120;
+      return;
+    }
+  }
+
+  /** Unit view direction on the floor plane. */
+  ahead() { const f = this.game.player.forward, l = Math.hypot(f.x, f.z) || 1; return { x: f.x / l, z: f.z / l }; }
+
+  fire_blink() {
+    const g = this.game, P = g.player, f = this.ahead();
+    if (!P.flashlightOn || P.battery < 0.15 || (g.enemy?.distanceToPlayer ?? 0) < 16) return false;
+    if (!g.grid.hasClearPath(P.position.x, P.position.z, P.position.x + f.x * 2.8, P.position.z + f.z * 2.8, 0.3)) return false;
+    this.blinkT = BLINK_DARK + BLINK_SHOW; this.blinkShown = false;
+    this.world.setBlackout(BLINK_DARK + BLINK_SHOW + 0.3);
+    g.audio?.playSfx?.('flashlightDying');
+    g.events.emit('scare', { kind: 'blink' });
+    return true;
+  }
+
+  /** Torch out, then on again with it in front of you, wherever you are looking by then. Runs after player.update. */
+  updateBlink(dt) {
+    if (this.blinkT <= 0) return;
+    this.blinkT -= dt;
+    const g = this.game, P = g.player;
+    if (g.enemy?.state === 'chase') { this.blinkT = 0; return; } // the real one is here
+    if (this.blinkT > BLINK_SHOW) { P.flashlight.intensity = 0; return; }
+    if (this.blinkShown) return;
+    this.blinkShown = true;
+    const f = this.ahead(), p = P.position;
+    for (const d of [2.2, 1.7, 3]) {
+      const x = p.x + f.x * d, z = p.z + f.z * d;
+      if (!P.flashlightOn || !g.grid.hasClearPath(p.x, p.z, x, z, 0.3)) continue;
+      const root = this.app.root;
+      root.position.set(x, 0, z); root.rotation.y = Math.atan2(p.x - x, p.z - z);
+      root.visible = true; this.appT = BLINK_SHOW; P.shake = 0.6;
+      g.events.emit('scare', { kind: 'apparition', x, y: 1.8, z });
+      return;
+    }
+  }
+
+  fire_gutter() {
+    const p = this.game.player.position, a = this.world.flamePts.geometry.attributes.position.array, r = 9;
+    let near = 0;
+    for (let i = 0; i < a.length; i += 3) if ((a[i] - p.x) ** 2 + (a[i + 2] - p.z) ** 2 < r * r && this.game.grid.hasLineOfSight(p.x, p.z, a[i], a[i + 2])) near++;
+    if (near < 3) return false;
+    this.world.gutter = { x: p.x, z: p.z, r, t: 22 };
+    this.world.setBlackout(1.1);
+    this.game.events.emit('scare', { kind: 'gutter' });
+    return true;
+  }
+
+  fire_doorShut() {
+    const g = this.game, p = g.player.position, f = this.ahead();
+    for (const d of this.world.doors?.list || []) {
+      if (d.broken || d.closed || d.angle !== d.target || this.world.doors.blockedByEnemy(d)) continue;
+      const dx = d.x - p.x, dz = d.z - p.z, l = Math.hypot(dx, dz);
+      if (l < 2.5 || l > 9 || (dx * f.x + dz * f.z) / l > -0.2 || !g.grid.hasLineOfSight(p.x, p.z, d.x, d.z)) continue;
+      this.world.doors.move(d, 0, 6.5, 'slam');
+      g.events.emit('scare', { kind: 'doorShut', x: d.x, z: d.z });
+      return true;
+    }
+    return false;
+  }
+
+  fire_breath() {
+    const g = this.game, P = g.player, f = this.ahead();
+    if (P.isSprinting || (g.enemy?.distanceToPlayer ?? 0) < 12) return false;
+    P.shake = 0.35;
+    g.events.emit('scare', { kind: 'breath', x: P.position.x - f.x * 0.6, y: 1.65, z: P.position.z - f.z * 0.6 });
+    return true;
+  }
+
   updateApparition(dt) {
     if (this.appT <= 0) return;
     this.appT -= dt;
@@ -205,6 +295,7 @@ export class ScareDirector {
     if (kind === 'lampBurst') { this.bursts = 0; const t = this.game.time.elapsed; this.game.time.elapsed = Math.max(t, 151); const r = Math.random; Math.random = () => 0; try { this.tryLampBurst(); } finally { Math.random = r; this.game.time.elapsed = t; } }
     else if (kind === 'apparition') { this.done.apparition = false; this.tryApparition(); }
     else if (kind === 'surge') { this.surgeTimer = 0.01; }
+    else if (DECK.includes(kind)) return this['fire_' + kind]();
     else if (kind === 'knock') { this.done.knock = false; this.hideTimer = 0.01; }
   }
 }

@@ -240,6 +240,22 @@ export const SFX = {
       thump(s, out, t, 80, 30, 0.6, 0.6);
     },
   },
+  gutter: { // a gust through the room and a row of wicks snuffed out
+    dur: 2.2, wet: 0.35, prio: 8,
+    build(s, out, t) {
+      const bp = s.filter('bandpass', 420, 1.1, s.envGain(out, t, 0.12, 0.6, 1.3)); bp.frequency.setValueAtTime(260, t); bp.frequency.linearRampToValueAtTime(950, t + 0.25); bp.frequency.exponentialRampToValueAtTime(180, t + 1.5);
+      s.noise(bp, t, 1.7, 'pink');
+      for (let i = 0; i < 9; i++) burst(s, out, t + 0.1 + i * rr(0.015, 0.05), 'bandpass', rr(1800, 3600), 1.5, rr(0.08, 0.18), 0.004, 0.06);
+      thump(s, out, t + 0.08, 70, 32, 0.45, 0.5);
+    },
+  },
+  breath: { // one long wet breath out, right at your neck
+    dur: 2.4, wet: 0.08, prio: 9, ref: 2,
+    build(s, out, t) {
+      for (const [f, q, a] of [[520, 3, 0.75], [1150, 4, 0.4], [2500, 3, 0.16]]) { const bp = s.filter('bandpass', f, q, s.envGain(out, t, 0.35, a, 1.4)); bp.frequency.setValueAtTime(f * 1.15, t); bp.frequency.linearRampToValueAtTime(f * 0.7, t + 1.8); s.noise(bp, t, 2.0, 'pink'); }
+      for (let i = 0; i < 14; i++) burst(s, out, t + 0.3 + rr(0, 1.3), 'bandpass', rr(500, 1300), 8, rr(0.05, 0.16), 0.002, 0.02);
+    },
+  },
   surge: { // the old switchgear takes the load: rising electrical whine, arc crackle, then a bang
     dur: 4.2, wet: 0.6, prio: 9,
     build(s, out, t) {

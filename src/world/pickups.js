@@ -3,7 +3,8 @@
 // a normal world interactable ({kind, prompt, position, active, interact}) appended to world.interactables, so the
 // player's E key and prompt work unchanged. Taking one calls game.items.take(kind, it).
 import * as THREE from 'three';
-import { makeRng } from './util.js';
+import { makeRng, mat, mergeInto } from './util.js';
+import { G } from './props.js';
 
 export const PICKUP_COUNTS = { bottle: 8, candle: 5, lantern: 1 };
 export const CANDLES_PER_PICKUP = 2;
@@ -12,23 +13,51 @@ export const CANDLES_PER_PICKUP = 2;
 let _res = null;
 export function itemResources() {
   if (_res) return _res;
-  // Bottle: lathe profile (base 0, neck top ~0.3 m)
-  const prof = [[0, 0], [0.036, 0], [0.04, 0.01], [0.04, 0.17], [0.034, 0.2], [0.016, 0.235], [0.013, 0.29], [0.016, 0.3], [0, 0.3]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  const bottleGeo = new THREE.LatheGeometry(prof, 10);
-  const bottleMat = new THREE.MeshStandardMaterial({ color: 0x3f6a34, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.78, emissive: 0x0c1a08, emissiveIntensity: 1 });
-  // Candle: unit-height wax cylinder with its base at y=0 (scale y to melt it)
-  const candleGeo = new THREE.CylinderGeometry(0.028, 0.032, 1, 10); candleGeo.translate(0, 0.5, 0);
-  const candleMat = new THREE.MeshStandardMaterial({ color: 0xe8dcb4, roughness: 0.6, emissive: 0x3a2a10, emissiveIntensity: 0.6 });
-  // Lantern: brass base + cap, glowing glass chimney, wire handle
-  const lanternBody = new THREE.CylinderGeometry(0.06, 0.07, 0.04, 12); lanternBody.translate(0, 0.02, 0);
-  const lanternCap = new THREE.CylinderGeometry(0.03, 0.065, 0.05, 12); lanternCap.translate(0, 0.2, 0);
-  const lanternGlass = new THREE.CylinderGeometry(0.05, 0.05, 0.14, 12, 1, true); lanternGlass.translate(0, 0.11, 0);
-  const lanternHandle = new THREE.TorusGeometry(0.055, 0.005, 4, 12, Math.PI); lanternHandle.translate(0, 0.22, 0);
-  const lanternKey = new THREE.BoxGeometry(0.012, 0.03, 0.05); lanternKey.translate(0.075, 0.03, 0);
-  const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a32, metalness: 0.75, roughness: 0.4, emissive: 0x1a1206, emissiveIntensity: 1 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.1, transparent: true, opacity: 0.55, emissive: 0xffa040, emissiveIntensity: 0.05, side: THREE.DoubleSide });
-  _res = { bottleGeo, bottleMat, candleGeo, candleMat, lanternBody, lanternCap, lanternGlass, lanternHandle, lanternKey, brass, glass };
+  const lathe = (pts, n) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+  const at = (x, y, z, rx, ry, rz, sx, sy, sz) => mat(x, y, z, rx, ry, rz, sx, sy, sz);
+  const ONE = new THREE.Matrix4();
+  // Bottle (0.3 m): round-shouldered works bottle, cork in the neck, a browned paper label
+  const glassGreen = [0.2, 0.36, 0.17];
+  const bottleGeo = mergeInto([
+    [lathe([[0.001, 0.008], [0.028, 0.004], [0.036, 0], [0.041, 0.006], [0.042, 0.02], [0.042, 0.16], [0.039, 0.18], [0.031, 0.2], [0.02, 0.217], [0.0155, 0.235], [0.0145, 0.268], [0.019, 0.27], [0.0195, 0.284], [0.0145, 0.287], [0.012, 0.287]], 16), ONE, glassGreen],
+    [lathe([[0.0432, 0.055], [0.0432, 0.135]], 14), ONE, [0.62, 0.52, 0.34]],
+    [lathe([[0.0434, 0.098], [0.0434, 0.12]], 14), ONE, [0.2, 0.07, 0.04]],                    // printed band
+    [lathe([[0.0115, 0.27], [0.0125, 0.3], [0.001, 0.302]], 9), ONE, [0.45, 0.31, 0.18]],
+  ]);
+  const bottleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.9, side: THREE.DoubleSide, emissive: 0x0a1408, emissiveIntensity: 0.6 });
+  // Candle, unit height with its base at y = 0 (scale y melts it): foot of spilled wax, runs down the side, dished top, wick
+  const wax = [1, 0.95, 0.78], wick = [0.06, 0.045, 0.03];
+  const parts = [[lathe([[0.001, 0], [0.056, 0], [0.05, 0.03], [0.037, 0.06], [0.031, 0.12], [0.0295, 0.6], [0.03, 0.95], [0.0265, 1], [0.02, 0.985], [0.001, 0.96]], 14), ONE, wax], [G.cyl6, at(0, 1.03, 0, 0, 0, 0, 0.0022, 0.16, 0.0022), wick]];
+  for (const [a, l, w] of [[0.4, 0.55, 0.007], [1.7, 0.3, 0.006], [2.9, 0.75, 0.008], [4.4, 0.42, 0.006], [5.3, 0.65, 0.005]]) parts.push([G.drip, at(Math.cos(a) * 0.029, 0.99, Math.sin(a) * 0.029, 0, 0, 0, w, l, w), wax]);
+  const candleGeo = mergeInto(parts);
+  const candleMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xe8dcb4, roughness: 0.55, emissive: 0x3a2a10, emissiveIntensity: 0.6 });
+  // What you pick up: dipped tapers lying side by side, tied with string
+  const taper = lathe([[0.001, 0], [0.022, 0.004], [0.025, 0.02], [0.023, 0.13], [0.018, 0.2], [0.009, 0.215], [0.001, 0.218]], 10), bundle = [];
+  for (let k = 0; k < CANDLES_PER_PICKUP; k++) {
+    const z = (k - (CANDLES_PER_PICKUP - 1) / 2) * 0.05;
+    bundle.push([taper, at(0.11, 0.025, z, 0, 0, Math.PI / 2), wax], [G.cyl6, at(-0.12, 0.025, z, 0, 0, Math.PI / 2, 0.002, 0.035, 0.002), wick]);
+    bundle.push([G.torus, at(0, 0.025, z, 0, Math.PI / 2, 0, 0.0265, 0.0265, 0.05), [0.42, 0.33, 0.2]], [G.torus, at(0.012, 0.025, z, 0, Math.PI / 2, 0, 0.0265, 0.0265, 0.05), [0.42, 0.33, 0.2]]);
+  }
+  const candleBundle = mergeInto(bundle);
+  // Lantern (0.27 m): stepped brass base with a winding key, caged glass, vented crown, wire handle. Shading is baked into the
+  // vertex colours because the held copy is drawn unlit.
+  const b = [1, 1, 1], dk = [0.5, 0.48, 0.45], L = [
+    [lathe([[0.001, 0], [0.072, 0], [0.074, 0.008], [0.066, 0.014], [0.066, 0.036], [0.058, 0.042], [0.054, 0.05], [0.001, 0.05]], 18), ONE, b],
+    [lathe([[0.056, 0.178], [0.062, 0.182], [0.06, 0.19], [0.04, 0.206], [0.036, 0.208], [0.036, 0.226], [0.045, 0.23], [0.03, 0.246], [0.001, 0.252]], 18), ONE, b],
+    [new THREE.TorusGeometry(0.062, 0.0025, 5, 20, Math.PI), at(0, 0.2, 0), dk],
+    [G.cyl8, at(0.082, 0.026, 0, 0, 0, Math.PI / 2, 0.004, 0.034, 0.004), dk],
+    [new THREE.TorusGeometry(0.011, 0.0035, 5, 10), at(0.102, 0.038, 0, 0, 0, 0), b], [new THREE.TorusGeometry(0.011, 0.0035, 5, 10), at(0.102, 0.014, 0, 0, 0, 0), b],
+    [new THREE.TorusGeometry(0.055, 0.0022, 4, 20), at(0, 0.115, 0, Math.PI / 2), b],
+  ];
+  for (let k = 0; k < 4; k++) { const a = (k + 0.5) * Math.PI / 2; L.push([G.cyl6, at(Math.cos(a) * 0.056, 0.115, Math.sin(a) * 0.056, 0, 0, 0, 0.0026, 0.135, 0.0026), b]); }
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; L.push([G.box, at(Math.cos(a) * 0.0365, 0.217, Math.sin(a) * 0.0365, 0, -a, 0, 0.002, 0.011, 0.007), [0.08, 0.07, 0.05]]); } // vents
+  const lanternMetal = mergeInto(L);
+  { const n = lanternMetal.attributes.normal, c = lanternMetal.attributes.color;
+    for (let i = 0; i < n.count; i++) { const k = 0.45 + 0.4 * Math.max(0, n.getY(i)) + 0.55 * Math.max(0, n.getX(i) * 0.5 + n.getZ(i) * 0.85) ** 2; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } }
+  const lanternGlass = lathe([[0.044, 0.05], [0.05, 0.075], [0.052, 0.11], [0.048, 0.155], [0.042, 0.18]], 18);
+  const brass = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc79a50, metalness: 0.7, roughness: 0.38, emissive: 0x1a1206, emissiveIntensity: 1 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.1, transparent: true, opacity: 0.45, emissive: 0xffa040, emissiveIntensity: 0.12, side: THREE.DoubleSide });
+  _res = { bottleGeo, bottleMat, candleGeo, candleMat, candleBundle, lanternMetal, lanternGlass, brass, glass };
   return _res;
 }
 
@@ -36,8 +65,7 @@ export function itemResources() {
 export function makeLanternMesh(glassMat, brassMat) {
   const r = itemResources(), b = brassMat || r.brass;
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(r.lanternBody, b), new THREE.Mesh(r.lanternCap, b), new THREE.Mesh(r.lanternHandle, b),
-    new THREE.Mesh(r.lanternKey, b), new THREE.Mesh(r.lanternGlass, glassMat || r.glass));
+  g.add(new THREE.Mesh(r.lanternMetal, b), new THREE.Mesh(r.lanternGlass, glassMat || r.glass));
   return g;
 }
 
@@ -118,10 +146,7 @@ export class ItemPickups {
     cells.candle.forEach((c, i) => {
       const p = place(c);
       const g = new THREE.Group();
-      for (let k = 0; k < CANDLES_PER_PICKUP; k++) {
-        const m = new THREE.Mesh(r.candleGeo, r.candleMat); m.scale.set(1, 0.2, 1);
-        m.rotation.z = Math.PI / 2; m.position.set(0.1, 0.03, k * 0.065 - 0.03); g.add(m);
-      }
+      g.add(new THREE.Mesh(r.candleBundle, r.candleMat));
       g.position.set(p.x, 0, p.z); g.rotation.y = rng() * 6; root.add(g);
       this.add({ kind: 'candle', id: i, prompt: 'Take candles', position: new THREE.Vector3(p.x, 0.08, p.z), mesh: g });
     });

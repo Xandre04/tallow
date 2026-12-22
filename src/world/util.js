@@ -35,13 +35,14 @@ export class GeoBatch {
     _nm.getNormalMatrix(matrix);
     const base = this.count;
     const r = color ? color[0] : 1, g = color ? color[1] : 1, b = color ? color[2] : 1;
+    const vc = geo.userData.shade ? geo.attributes.color : null; // opt-in: baked vertex shading, multiplied with the tint
     const su = uvScale ? uvScale[0] : 1, sv = uvScale ? uvScale[1] : 1;
     for (let i = 0; i < p.count; i++) {
       _v.fromBufferAttribute(p, i).applyMatrix4(matrix);
       this.pos.push(_v.x, _v.y, _v.z);
       if (n) { _n.fromBufferAttribute(n, i).applyMatrix3(_nm).normalize(); this.nrm.push(_n.x, _n.y, _n.z); } else this.nrm.push(0, 1, 0);
       if (t) this.uv.push(t.getX(i) * su, t.getY(i) * sv); else this.uv.push(0, 0);
-      this.col.push(r, g, b);
+      if (vc) this.col.push(r * vc.getX(i), g * vc.getY(i), b * vc.getZ(i)); else this.col.push(r, g, b);
     }
     if (geo.index) { const ix = geo.index.array; for (let i = 0; i < ix.length; i++) this.idx.push(base + ix[i]); }
     else for (let i = 0; i < p.count; i++) this.idx.push(base + i);

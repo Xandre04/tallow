@@ -4,7 +4,7 @@ import { load, save, el, ensureCss, runTime, addScreen, addNavButton } from './m
 
 const KEY = 'tallow.achievements.v1';
 const SPEED_MIN = 8;                       // "win under N minutes"
-const MAIN_ENDINGS = new Set(['escape', 'normal', 'default', 'standard', 'main', 'first', 'lift']);
+const MAIN_ENDINGS = new Set(['escape', 'escaped', 'normal', 'default', 'standard', 'main', 'first', 'lift']);
 
 export const ACHIEVEMENTS = [
   { id: 'escape', title: 'Clocked Out', desc: 'Escape the chandlery.' },
@@ -26,6 +26,8 @@ export class Achievements {
     this.game = game;
     const d = load(KEY, {});
     this.data = { unlocked: d.unlocked || {}, stats: { deaths: 0, hides: 0, wins: 0, chasesSurvived: 0, endings: [], ...(d.stats || {}) } };
+    // Until Dec 2026 a plain escape also unlocked the second-ending achievement: take it back unless it was earned.
+    if (this.data.unlocked.secondEnding && !this.data.stats.endings.includes('freed')) { delete this.data.unlocked.secondEnding; this.persist(); }
     this.queue = [];
     this.toastT = 0;
     this.resetRun();

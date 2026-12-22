@@ -1,7 +1,7 @@
 // Prop builders. Each function appends geometry to static batches via `add(material, geometry, matrix, tint?, uvScale?)`.
 // Positions are world space; `M` is a parent Matrix4 (local -> world) where given.
 import * as THREE from 'three';
-import { mat } from './util.js';
+import { mat, hash3 } from './util.js';
 
 // Shared unit geometries (init only).
 export const G = {
@@ -90,6 +90,13 @@ G.vatInner = invert(new THREE.LatheGeometry([[0.94, 1.0], [0.96, 0.6], [0.92, 0.
 G.taper = new THREE.CylinderGeometry(0.55, 1, 1, 7, 1);         // narrow top, wide bottom (drips, tapers flipped)
 G.lump = new THREE.SphereGeometry(1, 7, 5);
 
+// Run of wax set against a vat, unit scale: hangs from y 0 to -1, thick where it left the rim, thin in the run, a fat drop at the end.
+G.drip = new THREE.LatheGeometry([[0.001, -1], [0.55, -0.985], [0.95, -0.94], [1, -0.89], [0.8, -0.82], [0.58, -0.7], [0.54, -0.45], [0.7, -0.25], [1.1, -0.12], [1.9, -0.04], [2.8, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 8);
+// Chain link (0.08 m tall, 6 mm bar) and hook (eye at y 0, 0.2 m tall)
+G.link = new THREE.TorusGeometry(0.018, 0.0065, 4, 10);
+{ const p = G.link.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sign(Math.round(p.getY(i) * 1e4)) * 0.014); }
+G.hook = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.02], [0, -0.07], [0.012, -0.1], [0.045, -0.135], [0.035, -0.18], [-0.005, -0.195], [-0.045, -0.17], [-0.052, -0.13]].map(([x, y]) => new THREE.Vector3(x, y, 0))), 14, 0.0095, 5);
+
 /** Cast-iron rendering vat raised on legs over a cold firebox: riveted bands, rolled lip, a set skin of wax inside,
  *  runs of wax over the rim that set into beads, a drain valve with a hand wheel, a paddle left standing in it. */
 export function vat(add, wx, wz, rng, H) {
@@ -122,12 +129,14 @@ export function vat(add, wx, wz, rng, H) {
   add('rust', G.torus, mat(wx, level + 0.005, wz, Math.PI / 2, 0, 0, R * 0.93, R * 0.93, 0.5), [0.08, 0.07, 0.06]);
   for (let i = 0; i < 5; i++) { const a = rng() * 6, d = rng() * R * 0.6, s = 0.05 + rng() * 0.08; add('wax', G.lump, mat(wx + Math.cos(a) * d, level + s * 0.2, wz + Math.sin(a) * d, 0, 0, 0, s, s * 0.45, s), wax); }
   // runs of wax over the rim and down the side, each ending in a bead; dirtier than the wax inside
-  const drip = wax.map(v => v * 0.72);
+  const drip = wax.map(v => v * 0.8);
   for (let i = 0; i < 8; i++) {
-    const a = rng() * Math.PI * 2, len = 0.06 + rng() * rng() * 0.5, w = 0.012 + rng() * 0.018, r = R * 1.03;
+    const a = rng() * Math.PI * 2, len = 0.1 + rng() * rng() * 0.62, w = 0.022 + rng() * 0.026, r = R * 1.005;
     const x = wx + Math.cos(a) * r, z = wz + Math.sin(a) * r;
-    add('wax', G.taper, mat(x, top - len / 2, z, Math.PI, -a, 0, w, len, w * 0.7), drip);
-    add('wax', G.lump, mat(x, top - len, z, 0, 0, 0, w * 1.15, w * 1.4, w * 1.15), drip);
+    add('wax', G.drip, mat(x, top + 0.02, z, 0, -a, 0, w * 0.85, len, w), drip);                                    // flattened against the iron
+    const b = a + (i % 2 ? 1 : -1) * w * 2.2;                                                                         // a shorter run beside it
+    add('wax', G.drip, mat(wx + Math.cos(b) * r, top + 0.02, wz + Math.sin(b) * r, 0, -b, 0, w * 0.75, len * (0.3 + 0.05 * i), w * 0.8), drip);
+    add('wax', G.lump, mat(x - Math.cos(a) * 0.03, top + 0.012, z - Math.sin(a) * 0.03, 0, -(a + b) / 2, 0, 0.075, 0.022, w * 5), drip); // the sheet that came over the lip
   }
   // drain: stub pipe, gate valve with a hand wheel, spout turned down over a crusted pail
   {
@@ -211,28 +220,41 @@ export function candleCluster(add, x, z, n, rng, flames, litChance = 0) {
     const a = rng() * Math.PI * 2, d = rng() * 0.22, r = 0.02 + rng() * 0.025, h = 0.04 + rng() * 0.16;
     const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, t = 0.7 + rng() * 0.3;
     add('wax', G.cyl6, mat(px, h / 2, pz, 0, 0, 0, r, h, r), [t, t * 0.95, t * 0.8]);
-    add('wax', G.disc16, mat(px, 0.004 + rng() * 0.002, pz, 0, 0, 0, r * 2.4, 1, r * 2.4), [t * 0.9, t * 0.85, t * 0.7]);
+    add('wax', G.lump, mat(px, 0.002 + rng() * 0.002, pz, 0, 0, 0, r * 2.1, 0.013, r * 2.1), [t * 0.8, t * 0.75, t * 0.6]);
     if (rng() < litChance) flames.push(px, h + 0.025, pz);
   }
 }
 
-/** Irregular flat wax puddle. */
+/** Set wax puddle: a low dome with a rounded, darker rim, an uneven but smooth outline and a few stray drops. */
+const RINGS = [[0.45, 0.95, 1], [0.8, 0.8, 0.92], [0.94, 0.45, 0.72], [1, 0, 0.4]]; // [radius, height, shade] from the middle out
 export function puddle(add, x, z, rad, rng) {
-  const segs = 12, pos = [0, 0, 0], uv = [0.5, 0.5], idx = [];
+  const N = 12, segs = 30, lobes = [];
+  for (let i = 0; i < N; i++) lobes.push(0.5 + rng() * 0.75);
+  const raw = [...lobes]; for (let i = 0; i < N; i++) lobes[i] = (raw[(i + N - 1) % N] + 2 * raw[i] + raw[(i + 1) % N]) / 4; // round the bays off
+  const outline = (u) => { // smooth closed curve through the lobes
+    const f = u * N, i = Math.floor(f), t = f - i, p = (k) => lobes[(i + k + N) % N];
+    return 0.5 * (2 * p(0) + (p(1) - p(-1)) * t + (2 * p(-1) - 5 * p(0) + 4 * p(1) - p(2)) * t * t + (3 * p(0) - p(-1) - 3 * p(1) + p(2)) * t * t * t);
+  };
+  const top = 0.012 + rad * 0.016, pos = [0, top, 0], uv = [0.5, 0.5], col = [1, 1, 1], idx = [];
+  for (const [k, hgt, shade] of RINGS) for (let i = 0; i < segs; i++) {
+    const a = i / segs * Math.PI * 2, r = rad * k * (1 + (outline(i / segs) - 1) * (0.4 + 0.6 * k));
+    pos.push(Math.cos(a) * r, top * hgt, Math.sin(a) * r); uv.push(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r); col.push(shade, shade * (0.94 + 0.06 * shade), shade * (0.8 + 0.2 * shade));
+  }
   for (let i = 0; i < segs; i++) {
-    const a = i / segs * Math.PI * 2, r = rad * (0.6 + rng() * 0.5);
-    pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); uv.push(0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5);
-    idx.push(0, 1 + ((i + 1) % segs), 1 + i);
+    const j = (i + 1) % segs; idx.push(0, 1 + j, 1 + i);
+    for (let q = 0; q < RINGS.length - 1; q++) { const a = 1 + q * segs, b = a + segs; idx.push(a + i, a + j, b + i, a + j, b + j, b + i); }
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const t = 0.38 + rng() * 0.25;
-  add('wax', geo, mat(x, 0.005 + rng() * 0.004, z, 0, rng() * 6), [t, t * 0.93, t * 0.75]);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); geo.userData.shade = true;
+  const t = 0.38 + rng() * 0.25, tint = [t, t * 0.93, t * 0.75];
+  add('wax', geo, mat(x, 0.001 + rng() * 0.002, z, 0, rng() * 6), tint);
+  for (let k = 0; k < 3; k++) { // drops that splashed clear (hashed from the place, so the level's random sequence is untouched)
+    const a = hash3(x * 50 | 0, z * 50 | 0, k) * 6.28, d = rad * (1.15 + 0.35 * hash3(z * 50 | 0, x * 50 | 0, k + 9)), s = 0.012 + 0.022 * hash3(k, x * 50 | 0, z * 50 | 0);
+    add('wax', G.lump, mat(x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, 0, 0, s, s * 0.35, s), tint);
+  }
 }
 
-/** Hanging chain from the ceiling (y top) down to y bottom, with a hook. */
 /** Low floor litter around (x, z), all under ~0.2 m so walking over it reads fine: broken tallow blocks, a split
  *  plank, a tipped pail, concrete rubble. */
 export function debris(add, x, z, rng) {
@@ -271,11 +293,11 @@ export function blockStack(add, x, z, dx, dz, rng) {
   }
 }
 
+/** Hanging chain from the ceiling (y top) down to y bottom: interlocked oval links and a forged hook. */
 export function chain(add, x, z, top, bottom, rng) {
-  const link = 0.07; let y = top; let k = 0; const ry = rng() * Math.PI;
-  while (y > bottom) { box(add, 'rust', null, x, y - link / 2, z, k % 2 ? 0.012 : 0.04, link, k % 2 ? 0.04 : 0.012, ry, [0.7, 0.7, 0.7]); y -= link * 0.85; k++; }
-  box(add, 'rust', null, x, y - 0.05, z, 0.015, 0.1, 0.015, ry);
-  box(add, 'rust', null, x + 0.03 * Math.cos(ry), y - 0.1, z - 0.03 * Math.sin(ry), 0.07, 0.015, 0.015, ry);
+  const pitch = 0.062, ry = rng() * Math.PI, t = [0.7, 0.68, 0.66]; let y = top, k = 0;
+  while (y > bottom) { add('iron', G.link, mat(x, y - 0.04, z, 0, ry + (k % 2) * Math.PI / 2, 0), t); y -= pitch; k++; }
+  add('iron', G.hook, mat(x, y - 0.01, z, 0, ry + (k % 2) * Math.PI / 2, 0), t);
 }
 
 /** Caged ceiling bulb fixture (bulb itself is instanced separately). Returns bulb centre y. */

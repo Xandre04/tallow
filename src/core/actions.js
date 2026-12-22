@@ -128,6 +128,11 @@ export function codeLabel(code) {
 /** Label of an action's primary key, e.g. keyLabel('interact') -> 'E'. */
 export function keyLabel(id) { return codeLabel(getKeys(id)[0]); }
 
+let touchLabels = false;
+/** On-screen hints name the touch button instead of the key while the touch controls are on (set by TouchControls). */
+export function setTouchLabels(on) { touchLabels = !!on; }
+export function actionLabel(id) { const a = actions.get(id); return (touchLabels && a && (a.touchLabel || a.label)) || keyLabel(id) || '?'; }
+
 // Built-in actions (order = order in the Controls panel).
 registerAction('moveForward', 'Move forward', ['KeyW', 'ArrowUp']);
 registerAction('moveBack', 'Move back', ['KeyS', 'ArrowDown']);

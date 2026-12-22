@@ -9,7 +9,7 @@ import { ItemPickups, itemResources, makeLanternMesh, CANDLES_PER_PICKUP } from 
 import { registerItemSfx } from '../audio/item-sfx.js';
 import { ItemsHud } from '../ui/items-hud.js';
 import { glowTexture } from '../world/textures.js';
-import { registerAction, getKeys } from '../core/actions.js';
+import { registerAction, getKeys, actionLabel } from '../core/actions.js';
 import { getSaves } from '../core/saves.js';
 
 // Item actions go through the rebindable action map (src/core/actions.js): keyboard, gamepad and touch.
@@ -86,6 +86,7 @@ export class Items {
 
   /** Short label of an action's first key, for prompts and the HUD. */
   keyLabel(action) {
+    if (this.game.input.touchMode) return actionLabel(action);
     const c = getKeys(action)?.[0] || (this.keys[action] || [])[0] || '?';
     return KEY_NAMES[c] || c.replace(/^Key|^Digit/, '');
   }
@@ -142,7 +143,7 @@ export class Items {
     // --- lantern (held in the lower right of the view) ---
     // Unlit materials: the lantern's own light sits right next to it and would blow a lit material out.
     this.lanternGlass = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false });
-    this.lanternBrass = new THREE.MeshBasicMaterial({ color: 0x4a3818, fog: false });
+    this.lanternBrass = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4a3818, fog: false });
     this.lanternMesh = makeLanternMesh(this.lanternGlass, this.lanternBrass);
     this.lanternMesh.position.set(0.3, -0.4, -0.62); this.lanternMesh.scale.setScalar(0.62); this.lanternMesh.visible = false;
     camera.add(this.lanternMesh);
@@ -442,7 +443,7 @@ export class Items {
     this.lanternLight.intensity = LANTERN_INTENSITY * b;
     this.lanternMesh.visible = L.on;
     this.lanternGlass.color.setRGB(1, 0.58, 0.22).multiplyScalar(0.1 + 0.75 * b);
-    this.lanternBrass.color.setRGB(0.15, 0.11, 0.045).multiplyScalar(0.3 + 0.7 * b);
+    this.lanternBrass.color.setRGB(0.34, 0.24, 0.095).multiplyScalar(0.3 + 0.7 * b);
     if (L.on) {
       // a gentle sway with movement
       const sp = Math.min(1, (p.speed || 0) / 5), tt = this.t;

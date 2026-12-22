@@ -203,9 +203,9 @@ function makeFlameMaterial() {
 // Built by blender/tallow_man.py: one skinned mesh in bind pose (bones named as in RIG below), colour / normal / surface
 // maps, and empties flame_<bone>_<n> marking the wick flames. Optional: without it the procedural figure is used.
 let assetsPromise = null;
-export function loadTallowAssets(url = './assets/models/tallow.glb') {
+export function loadTallowAssets(url = './assets/models/tallow.glb', onProgress) {
   if (!assetsPromise) {
-    assetsPromise = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url)).then((gltf) => {
+    assetsPromise = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url, onProgress)).then((gltf) => {
       let mesh = null; const flames = {};
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {

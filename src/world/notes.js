@@ -25,7 +25,7 @@ export const NOTES = [
     id: 'childs-drawing',
     title: 'Child\'s drawing',
     body: 'Crayon on the back of a label sheet. A very tall man drawn in long yellow strokes, too thin, arms down past his knees. '
-      + 'He has no face, only a smooth oval. Dozens of tiny orange flames run along his shoulders and back like a hedgehog. '
+      + 'One big round eye with no lid, and an arrow to it: "DOES NOT WORK". The rest of his face has run down like candle wax. Dozens of tiny orange flames run along his shoulders and back like a hedgehog. '
       + 'Underneath, in careful capitals: "THE QUIET MAN WHO LIVES IN THE VATS. HE IS NICE IF YOU ARE QUIET."',
   },
   {
