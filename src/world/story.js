@@ -431,20 +431,20 @@ export class Story {
       const g = new THREE.Group(); g.name = def.id;
       g.position.set(f.bx, 0, f.bz); g.rotation.y = f.ry;
       const fig = new SoulFigure(this.soulAsset, i, this.soulFlames);   // the wax figure itself (souls.js)
-      const figure = fig.group; figure.position.z = 0.5; figure.rotation.y = [0.12, -0.2, 0.25][i % 3];
+      const figure = fig.group; figure.position.z = 0.58; figure.rotation.y = [0.12, -0.2, 0.25][i % 3];
       const soul = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       soul.position.set(0, 1.4, 0.55); soul.scale.setScalar(0.9); soul.visible = false;
       g.add(figure, soul);
       this.root.add(g); g.updateMatrixWorld(true); fig.update(0, 0, false);   // lit from the start (menu, intro)
-      const center = this.local(f, 0, 1.2, 0.55);
+      const center = this.local(f, 0, 1.1, 0.58);
       const e = {
         id: def.id, name: def.name, index: i, group: g, figure, fig, soul,
-        x: center.x, z: center.z, pos: new THREE.Vector3(center.x, 1.2, center.z),
+        x: center.x, z: center.z, pos: new THREE.Vector3(center.x, 1.1, center.z),
         heat: 0, soft: false, freed: false, freedT: 0, noiseT: 0, heating: false, pct: -1,
         collider: this.addCollider(center.x, center.z, 0.42),
       };
       const it = {
-        kind: 'effigy', id: def.id, prompt: 'A wax figure. Someone is inside', position: new THREE.Vector3(center.x, 1.25, center.z), active: true, effigy: e,
+        kind: 'effigy', id: def.id, prompt: 'A wax figure. Someone is inside', position: new THREE.Vector3(center.x, 1.1, center.z), active: true, effigy: e,
         interact: () => this.interactEffigy(e),
       };
       e.it = it;
@@ -458,7 +458,7 @@ export class Story {
   interactEffigy(e) {
     if (e.freed) return;
     if (e.soft) { this.breakEffigy(e); return; }
-    this.game.events.emit('message', { text: e.heat > 0 ? 'Keep your light on it. The wax is giving.' : 'The wax is hard as stone, and there is a face pressed against the inside of it. Heat might soften it.', duration: 4 });
+    this.game.events.emit('message', { text: e.heat > 0 ? 'Keep your light on it. The wax is giving.' : 'The wax is hard as stone. Whoever is inside is still praying. Heat might soften it.', duration: 4 });
   }
 
   breakEffigy(e) {
@@ -583,7 +583,7 @@ export class Story {
   debugSouls() {
     return {
       light: this.soulLight?.light ? { on: true, intensity: +this.soulLight.light.intensity.toFixed(2), target: this.effigies.findIndex((e) => e.fig === this.soulLight.target) } : { on: false },
-      souls: this.effigies.map((e) => ({ id: e.id, variant: e.index, staff: !!e.fig.staff, flame: +e.fig.flame.toFixed(2), melt: +e.fig.u.uMelt.value.toFixed(2), glow: +e.fig.u.uGlow.value.toFixed(2), freed: e.freed, announced: e.freed && !e.pending })),
+      souls: this.effigies.map((e) => ({ id: e.id, variant: e.index, pose: e.fig.pose, flame: +e.fig.flame.toFixed(2), melt: +e.fig.u.uMelt.value.toFixed(2), glow: +e.fig.u.uGlow.value.toFixed(2), freed: e.freed, announced: e.freed && !e.pending })),
     };
   }
   debugInfo() {

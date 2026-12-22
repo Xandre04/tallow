@@ -1,87 +1,53 @@
-// SOULS: the trapped night-shift workers, as candle-wax figures (assets/models/soul.glb, built by blender/soul.py).
-// A standing figure of amber wax whose head is the burnt-down top of a candle, a lit wick in its cup, drips all
-// over, legs melting into a puddle, sometimes a dripping wax spear. Story (story.js) owns the effigy logic
-// (heat, softening, freeing, ending); this module only draws them:
-//   SoulFigure   one figure: per-variant morphed copy of the mesh, warm emissive "subsurface" wax material with
-//                heat glow, softening sag and the slump when freed (vertex shader), its flame slot
+// SOULS: the trapped night-shift workers, as praying figures of candle wax (assets/models/soul.glb, built by blender/soul.py).
+// Three people, three poses: head bowed over joined palms with a candle grown out of the crown; face thrown up, the wick
+// burning in the open mouth; sunk to the waist with joined hands held up, the fingertips alight. Story (story.js) owns
+// the effigy logic (heat, softening, freeing, ending); this module only draws them:
+//   SoulFigure   one figure: its mesh, warm emissive "subsurface" wax material with heat glow, softening sag and the
+//                slump when freed (vertex shader), its flame slot
 //   SoulFlames   every wick flame in one Points draw (flickering sprites, like the Tallow Man's)
 //   SoulLight    at most one small non-shadow PointLight, lent to the nearest burning soul (none on 'low')
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { QUALITY } from '../core/settings.js';
 
-const FLAME_FALLBACK = new THREE.Vector3(0.008, 1.67, 0.004);
+export const SOUL_POSES = ['bowed', 'crying', 'sunk'];
+const FLAME_SIZE = 0.25;
 const SLUMP_START = 0.5, SLUMP_TIME = 2.0;     // seconds after freeing: the flame gutters, then the wax gives way
 export const SLUMP_DONE = SLUMP_START + SLUMP_TIME;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Resolves to { body, staff, flame } (geometries + wick tip) or null if the file is missing. */
+/** Resolves to one { geometry, map, normalMap, flame (wick tip) } per pose, or null if the file is missing. */
 export async function loadSoulAsset(url = './assets/models/soul.glb') {
   try {
-    const gltf = await new GLTFLoader().loadAsync(url);
-    const out = { flame: FLAME_FALLBACK.clone() };
+    const gltf = await new GLTFLoader().loadAsync(url), out = [];
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
-      if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); out[o.name === 'soul_staff' ? 'staff' : 'body'] = g; }
-      else if (/^flame_/.test(o.name)) out.flame.setFromMatrixPosition(o.matrixWorld);
+      const m = /^(soul|flame)_(\d)$/.exec(o.name); if (!m) return;
+      const f = out[m[2]] || (out[m[2]] = {});
+      if (m[1] === 'flame') { f.flame = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); return; }
+      f.geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      f.map = o.material.map; f.normalMap = o.material.normalMap; f.map.anisotropy = 4;
     });
-    return out.body ? out : null;
+    return out.length === SOUL_POSES.length && out.every((f) => f?.geometry && f.flame) ? out : null;
   } catch (e) {
     console.info('[souls] soul.glb not loaded, using a plain stand-in.', e?.message || e);
     return null;
   }
 }
 
-/** Crude stand-in if the model is missing: a candle on legs. */
-function fallbackAsset() {
-  const parts = [new THREE.CylinderGeometry(0.3, 0.26, 0.5, 12).translate(0, 1.35, 0), new THREE.CylinderGeometry(0.2, 0.22, 0.6, 10).translate(0, 0.85, 0)];
-  for (const s of [-1, 1]) parts.push(new THREE.CylinderGeometry(0.07, 0.08, 0.6, 8).translate(s * 0.11, 0.3, 0));
-  const geos = parts.map((g) => g.toNonIndexed());
-  const n = geos.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+/** Crude stand-in if the model is missing: a hunched candle. */
+function fallbackFigure() {
+  const parts = [new THREE.CylinderGeometry(0.17, 0.2, 0.55, 12).translate(0, 0.8, 0), new THREE.SphereGeometry(0.13, 12, 9).translate(0, 1.2, 0.04), new THREE.CylinderGeometry(0.2, 0.42, 0.55, 12).translate(0, 0.27, 0)];
+  const geos = parts.map((g) => g.toNonIndexed()), n = geos.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3);
   let o = 0; for (const g of geos) { pos.set(g.attributes.position.array, o * 3); o += g.attributes.position.count; }
-  for (let i = 0; i < n; i++) col.set([0.62, 0.22, 0.05], i * 3);
-  const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.BufferAttribute(pos, 3)); body.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  body.computeVertexNormals();
-  return { body, staff: null, flame: new THREE.Vector3(0, 1.62, 0) };
+  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geometry.computeVertexNormals();
+  return { geometry, flame: new THREE.Vector3(0, 1.36, 0.04) };
 }
 
-// The three figures differ: mirrored or not, staff or none (the arm then hangs), rim horns, a tilt of the head.
-const VARIANTS = [
-  { mirror: false, staff: true, horns: [1.0, 1.0], tilt: 0.0, lean: 0.0, scale: 1.0 },
-  { mirror: true, staff: true, horns: [1.35, 0.55], tilt: 0.07, lean: 0.03, scale: 0.96 },
-  { mirror: false, staff: false, horns: [0.45, 1.2], tilt: -0.1, lean: 0.06, scale: 1.03, armDown: 0.85 },
-];
-
-/** Variant morph of one point (x, y, z) of the body, in place on `v`. */
-function morph(v, V) {
-  let { x, y } = v;
-  if (y > 1.56 && Math.abs(x) > 0.12) y = 1.56 + (y - 1.56) * V.horns[x > 0 ? 0 : 1];       // horns taller / broken off
-  if (V.armDown && x > 0.27 && y > 0.92 && y < 1.43) {                                      // left arm swings down to hang
-    const a = -V.armDown * smooth(0.27, 0.42, x) * smooth(0.92, 1.05, y), c = Math.cos(a), s = Math.sin(a);
-    const dx = x - 0.3, dy = y - 1.33; x = 0.3 + dx * c - dy * s; y = 1.33 + dx * s + dy * c;
-  }
-  if (V.tilt) {                                                                              // head tilt over the torso
-    const a = V.tilt * smooth(1.0, 1.5, y), c = Math.cos(a), s = Math.sin(a), dx = x, dy = y - 1.0;
-    x = dx * c - dy * s; y = 1.0 + dx * s + dy * c;
-  }
-  if (V.lean) v.z += V.lean * smooth(0.2, 1.6, y);                                           // hunched forward
-  v.x = x; v.y = y;
-  return v;
-}
-
-const _p = new THREE.Vector3();
-function morphGeometry(src, V) {
-  const g = src.clone(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { morph(_p.fromBufferAttribute(p, i), V); p.setXYZ(i, _p.x, _p.y, _p.z); }
-  g.computeVertexNormals(); g.computeBoundingSphere();
-  return g;
-}
-
-/** Amber wax: vertex colours, warm emissive glow that is stronger near the flame, at thin edges and with heat. */
-function waxMaterial(flame, shared = null) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xe8975c, roughness: 0.42, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
-  // `shared`: the body's uniforms; the staff glows with the body but never melts (it falls over instead)
-  const u = shared ? { ...shared, uMelt: { value: 0 } } : { uGlow: { value: 0.35 }, uFlame: { value: flame.clone() }, uMelt: { value: 0 }, uSoft: { value: 0 }, uLit: { value: 1 } };
+/** Amber wax: baked colour, warm emissive glow that is stronger near the flame, at thin edges and with heat. */
+function waxMaterial({ flame, map = null, normalMap = null }, near = 1) {
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, color: map ? 0xa88f58 : 0xb0602a, roughness: 0.42, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
+  const u = { uGlow: { value: 0.35 }, uFlame: { value: flame.clone() }, uMelt: { value: 0 }, uSoft: { value: 0 }, uLit: { value: 1 }, uNear: { value: near } };
   m.userData.uniforms = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -96,14 +62,14 @@ function waxMaterial(flame, shared = null) {
         transformed.y = max(y, h * 0.02);
         vSoulPos = vec3(position.x, h, position.z);
       }`);
-    sh.fragmentShader = 'uniform float uGlow; uniform vec3 uFlame; uniform float uLit; varying vec3 vSoulPos;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uGlow; uniform vec3 uFlame; uniform float uLit; uniform float uNear; varying vec3 vSoulPos;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         // light scattered through the wax: strongest round the burning wick, at grazing edges, and when heated
         float d = distance(vSoulPos, uFlame);
-        float nearFlame = uLit * (exp(-d * d * 7.0) * 1.3 + exp(-d * 2.2) * 0.35);
+        float nearFlame = uLit * uNear * (exp(-d * d * 7.0) * 0.9 + exp(-d * 2.2) * 0.45);
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.2);
-        totalEmissiveRadiance = vColor.rgb * vec3(1.0, 0.72, 0.42) * (uGlow * (0.18 + nearFlame) + rim * (0.12 + 0.5 * uGlow));
+        totalEmissiveRadiance = diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * (uGlow * (0.18 + nearFlame) + rim * (0.12 + 0.5 * uGlow));
       }`);
   };
   m.customProgramCacheKey = () => 'soul-wax';
@@ -111,26 +77,19 @@ function waxMaterial(flame, shared = null) {
 }
 
 export class SoulFigure {
-  /** asset from loadSoulAsset (or null), variant index, flames (SoulFlames), slot in it. */
-  constructor(asset, variant, flames) {
-    const A = asset || fallbackAsset(), V = VARIANTS[variant % VARIANTS.length];
-    this.V = V; this.flames = flames;
+  /** asset from loadSoulAsset (or null), pose index, flames (SoulFlames). */
+  constructor(asset, pose, flames) {
+    const A = asset ? asset[pose % asset.length] : fallbackFigure();
+    this.pose = SOUL_POSES[pose % SOUL_POSES.length]; this.flames = flames;
     this.group = new THREE.Group(); this.group.name = 'soul';
-    this.material = waxMaterial(morph(A.flame.clone(), V));
+    const mouth = this.pose === 'crying';        // this flame burns right in front of the face: keep it from bleaching it
+    this.material = waxMaterial(A, mouth ? 0.35 : 1); this.lightUp = mouth ? 0.24 : 0.05;
     this.u = this.material.userData.uniforms;
-    this.body = new THREE.Mesh(morphGeometry(A.body, V), this.material);
+    this.body = new THREE.Mesh(A.geometry, this.material);
     this.body.name = 'soul-body'; this.body.receiveShadow = true;
     this.group.add(this.body);
-    if (V.staff && A.staff) {   // pivot at the foot of the staff, so it can topple when the figure slumps
-      A.staff.computeBoundingBox(); const bb = A.staff.boundingBox, foot = new THREE.Vector3((bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2);
-      this.staffPivot = new THREE.Group(); this.staffPivot.position.copy(foot);
-      this.staff = new THREE.Mesh(A.staff, waxMaterial(null, this.u)); this.staff.name = 'soul-staff'; this.staff.position.copy(foot).negate();
-      this.staffPivot.add(this.staff); this.group.add(this.staffPivot);
-    }
-    this.group.scale.set(V.mirror ? -V.scale : V.scale, V.scale, V.scale);
-    this.flameLocal = this.u.uFlame.value.clone();
-    this.flameLocal.y += 0.13;                           // centre of the flame sprite, above the wick
-    this.slot = flames.add(0.33 * V.scale);
+    this.flameLocal = A.flame.clone(); this.flameLocal.y += FLAME_SIZE * 0.4;   // centre of the flame sprite, above the wick
+    this.slot = flames.add(FLAME_SIZE);
     this.flame = 1;  // 0..1 how much it burns
     this.heat = 0; this.slumpT = -1; this.time = Math.random() * 10;
     this._w = new THREE.Vector3();
@@ -155,11 +114,6 @@ export class SoulFigure {
       const g = 1 - smooth(0, SLUMP_START + 0.6, s);
       this.flame = g * (0.55 + 0.45 * Math.abs(Math.sin(s * 23) * Math.sin(s * 7.3)));
       u.uMelt.value = smooth(SLUMP_START, SLUMP_START + SLUMP_TIME, s);
-      if (this.staffPivot) {   // the staff loses its hand and topples forward, a small bounce on the floor
-        const k = Math.min(1, Math.max(0, (s - SLUMP_START - 0.5) / 0.85));
-        this.staffPivot.rotation.x = k < 1 ? 1.53 * k * k : 1.53 - 0.06 * Math.max(0, Math.sin((s - SLUMP_START - 1.35) * 9) * Math.exp(-(s - SLUMP_START - 1.35) * 5));
-        this.staffPivot.rotation.z = -0.25 * k;
-      }
       u.uGlow.value = 0.25 + 0.5 * (1 - u.uMelt.value) * g + 0.12 * (1 - smooth(SLUMP_START, SLUMP_DONE + 2, s));
       u.uLit.value = this.flame;
     } else {
@@ -177,7 +131,6 @@ export class SoulFigure {
   /** Undo the slump (wax-press restore to a time before it was freed). */
   reset() {
     this.slumpT = -1; this.flame = 1; this.u.uMelt.value = 0;
-    if (this.staffPivot) this.staffPivot.rotation.set(0, 0, 0);
   }
   get slumped() { return this.slumpT >= SLUMP_DONE; }
 }
@@ -270,7 +223,7 @@ export class SoulLight {
     else this.w = Math.min(1, this.w + dt * 2);
     const f = this.target;
     if (!f) { this.light.intensity = 0; return; }
-    const w = f.flameWorld(); this.light.position.set(w.x, w.y + 0.05, w.z);
+    const w = f.flameWorld(); this.light.position.set(w.x, w.y + f.lightUp, w.z);
     const t = f.time;
     this.light.intensity = 2.6 * this.w * Math.min(1.3, f.flame) * (0.85 + 0.1 * Math.sin(t * 13) + 0.06 * Math.sin(t * 29.0));
   }

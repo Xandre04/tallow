@@ -333,3 +333,9 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - **Death**: one short red flash instead of a white/red strobe; text sits low so the face stays visible.
 - **Touch**: item buttons appear only while you carry the item, Breath only while hidden. Hints name the touch button instead of a key.
 - **Tests**: `debug.manual` + `debug.step(seconds)` run exact game time without the page's loop.
+
+## Trapped souls, second sculpt (praying)
+- Replaces the standing candle-headed figure with a spear. Three separate people instead of one morphed mesh: `soul_0` bowed, `soul_1` crying, `soul_2` sunk, each with an empty `flame_n` at its wick tip. Built like the Tallow Man (SDF -> marching cubes -> decimate -> baked colour and normal maps, 1K each), so soul.glb grew from 0.3 to 3.2 MB.
+- Gameplay is the same (heat, noise, freeing, ending). The aim point and prompt moved from 1.2 to 1.1 m because they kneel.
+- The crying one has its flame in front of its face: its own near-flame glow is turned down and the shared soul light sits higher, or the face bleaches out.
+- `debug.souls()` reports `pose` instead of `staff`.

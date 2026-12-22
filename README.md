@@ -137,12 +137,12 @@ third fuse its skull splits open and it grows a second pair of arms.
 It is sculpted in code as a signed distance field (`blender/wax_sdf.py`), meshed at about 2.4 million triangles, decimated,
 skinned to 15 bones, and its colour, normal and surface maps are baked in Cycles.
 
-<p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: concept and in-engine model"></p>
+<p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: three praying figures of wax"></p>
 
-**The trapped souls** (`blender/soul.py` → `assets/models/soul.glb`, about 13k triangles): the night shift, melted into
-candles. Each one is a figure of amber wax with a burning wick in its hollow head, and two of them hold a dripping wax
-spear. Hold your light on one until the wax gives, then free it: the flame gutters out and the figure slumps into its
-puddle. Left: the concept art they were made from. Right: the model.
+**The trapped souls** (`blender/soul.py` → `assets/models/soul.glb`, about 15k triangles each): the night shift, still
+praying where the wax took them. One bows over joined palms with a candle grown out of the crown, one cries out around the
+wick burning in its mouth, one has sunk to the waist and holds up hands whose fingertips are alight. Hold your light on
+one until the wax gives, then free it: the flame gutters out and the figure slumps into its puddle.
 
 **Lockers** (`blender/locker.py` → `assets/models/locker.glb`). The evacuation plans are drawn at runtime from the level
 map:

@@ -32,7 +32,7 @@ try {
   });
   check(s0.model, 'soul.glb loaded');
   check(s0.souls.length === 3 && s0.souls.every((s) => s.flame > 0.5), `3 souls burning (${s0.souls.map((s) => s.flame).join(', ')})`);
-  check(s0.souls.filter((s) => s.staff).length === 2, 'two carry a staff, one does not');
+  check(new Set(s0.souls.map((s) => s.pose)).size === 3 && s0.tris < 20000, `three different poses (${s0.souls.map((s) => s.pose).join(', ')}), ${s0.tris} triangles in the first`);
   check(s0.light.on, `pooled soul light exists on ${await page.evaluate(() => window.__game.settings.quality)}`);
 
   for (const i of [0, 1, 2]) { await look(i, 2.4, false); await page.waitForTimeout(700); await page.screenshot({ path: `${out}-soul${i}.png` }); }
