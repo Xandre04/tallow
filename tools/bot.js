@@ -2,7 +2,7 @@
 window.__bot = (function () {
   const g = window.__game, P = g.player, grid = g.grid, log = [];
   const t0 = performance.now();
-  const L = (m) => { const s = ((performance.now() - t0) / 1000).toFixed(1) + 's ' + m; log.push(s); };
+  const L = (m) => { const s = (g.debug.manual ? g.time.elapsed : (performance.now() - t0) / 1000).toFixed(1) + 's ' + m; log.push(s); };
   for (const ev of ['pickup', 'fusesComplete', 'enemyState', 'enemySpotted', 'scare', 'playerDied', 'playerWon', 'hide', 'stateChanged', 'message'])
     g.events.on(ev, (p) => L(ev + ' ' + JSON.stringify(p, (k, v) => (k === 'locker' || k === 'settings') ? undefined : (typeof v === 'number' ? +v.toFixed(2) : v))));
   if (g.debug?.level) { g.debug.level.solveValves(); g.debug.level.enterCode(g.debug.level.info().code); } // the bot does not play the puzzles
@@ -33,7 +33,11 @@ window.__bot = (function () {
     if (bot.done) return;
     requestAnimationFrame(tick);
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (g.state === 'note') { noteT += dt; if (noteT > 1.0) { noteT = 0; g.events.emit('keydown', { code: 'KeyE' }); } return; }
+    if (!g.debug.manual) think(dt); // in manual mode the caller runs bot.think(dt) before each game step
+  }
+  function think(dt) {
+    if (bot.done) return;
+    if (g.state === 'note') { noteT += dt; if (noteT > 1.0) { noteT = 0; g.debug.manual ? g.ui.hideNote() : g.events.emit('keydown', { code: 'KeyE' }); if (g.debug.manual && g.state === 'note') g.setState('playing'); } return; }
     if (g.state === 'dead' || g.state === 'won') { L('END ' + g.state); bot.done = true; g.input.keys.clear(); return; }
     if (g.state !== 'playing') return;
     const e = g.enemy;
@@ -81,6 +85,7 @@ window.__bot = (function () {
     bot.stuckT += dt;
     if (bot.stuckT > 3) { const m = Math.hypot(P.position.x - bot.lastPos.x, P.position.z - bot.lastPos.z); if (m < 0.5 && dist >= 1.2) { L('bot: stuck at ' + JSON.stringify(grid.worldToCell(P.position.x, P.position.z)) + ', replanning'); setPath(t.position.x, t.position.z); } bot.stuckT = 0; bot.lastPos = { x: P.position.x, z: P.position.z }; }
   }
+  bot.think = think;
   requestAnimationFrame(tick);
   return bot;
 })();

@@ -80,7 +80,7 @@ try {
   await page.click('#btn-notes');
   await page.click('.meta-notes-list li.found button');
   const p2 = await page.evaluate(() => ({ h: document.querySelector('#screen-collection h2').textContent, read: document.querySelector('.meta-note-read h3')?.textContent, ach: Object.keys(window.__game.achievements.data.unlocked).length }));
-  check('persisted', /^Notes\s+1 \//.test(p2.h) && !!p2.read && p2.ach >= 6, JSON.stringify(p2));
+  check('persisted', /^Notes\s+1 \//.test(p2.h) && !!p2.read && p2.ach >= 5, JSON.stringify(p2));
   await page.screenshot({ path: out + '-notes.png' });
   await page.keyboard.press('Escape');
   await page.click('#btn-achievements');

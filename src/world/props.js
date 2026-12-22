@@ -89,11 +89,12 @@ G.vatOuter = new THREE.LatheGeometry([[0.93, 0], [1.0, 0.02], [1.0, 0.06], [0.98
 G.vatInner = invert(new THREE.LatheGeometry([[0.94, 1.0], [0.96, 0.6], [0.92, 0.12], [0.6, 0.04], [0.001, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 28));
 G.taper = new THREE.CylinderGeometry(0.55, 1, 1, 7, 1);         // narrow top, wide bottom (drips, tapers flipped)
 G.lump = new THREE.SphereGeometry(1, 7, 5);
+G.dab = new THREE.SphereGeometry(1, 9, 2, 0, Math.PI * 2, 0, Math.PI / 2); // flat drop on the floor
 
 // Run of wax set against a vat, unit scale: hangs from y 0 to -1, thick where it left the rim, thin in the run, a fat drop at the end.
 G.drip = new THREE.LatheGeometry([[0.001, -1], [0.55, -0.985], [0.95, -0.94], [1, -0.89], [0.8, -0.82], [0.58, -0.7], [0.54, -0.45], [0.7, -0.25], [1.1, -0.12], [1.9, -0.04], [2.8, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 8);
 // Chain link (0.08 m tall, 6 mm bar) and hook (eye at y 0, 0.2 m tall)
-G.link = new THREE.TorusGeometry(0.018, 0.0065, 4, 10);
+G.link = new THREE.TorusGeometry(0.018, 0.0065, 3, 8);
 { const p = G.link.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sign(Math.round(p.getY(i) * 1e4)) * 0.014); }
 G.hook = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.02], [0, -0.07], [0.012, -0.1], [0.045, -0.135], [0.035, -0.18], [-0.005, -0.195], [-0.045, -0.17], [-0.052, -0.13]].map(([x, y]) => new THREE.Vector3(x, y, 0))), 14, 0.0095, 5);
 
@@ -220,15 +221,15 @@ export function candleCluster(add, x, z, n, rng, flames, litChance = 0) {
     const a = rng() * Math.PI * 2, d = rng() * 0.22, r = 0.02 + rng() * 0.025, h = 0.04 + rng() * 0.16;
     const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, t = 0.7 + rng() * 0.3;
     add('wax', G.cyl6, mat(px, h / 2, pz, 0, 0, 0, r, h, r), [t, t * 0.95, t * 0.8]);
-    add('wax', G.lump, mat(px, 0.002 + rng() * 0.002, pz, 0, 0, 0, r * 2.1, 0.013, r * 2.1), [t * 0.8, t * 0.75, t * 0.6]);
+    add('wax', G.dab, mat(px, 0.001 + rng() * 0.002, pz, 0, 0, 0, r * 2.1, 0.013, r * 2.1), [t * 0.8, t * 0.75, t * 0.6]);
     if (rng() < litChance) flames.push(px, h + 0.025, pz);
   }
 }
 
 /** Set wax puddle: a low dome with a rounded, darker rim, an uneven but smooth outline and a few stray drops. */
-const RINGS = [[0.45, 0.95, 1], [0.8, 0.8, 0.92], [0.94, 0.45, 0.72], [1, 0, 0.4]]; // [radius, height, shade] from the middle out
+const RINGS = [[0.72, 0.86, 0.96], [0.93, 0.48, 0.74], [1, 0, 0.4]]; // [radius, height, shade] from the middle out
 export function puddle(add, x, z, rad, rng) {
-  const N = 12, segs = 30, lobes = [];
+  const N = 12, segs = 24, lobes = [];
   for (let i = 0; i < N; i++) lobes.push(0.5 + rng() * 0.75);
   const raw = [...lobes]; for (let i = 0; i < N; i++) lobes[i] = (raw[(i + N - 1) % N] + 2 * raw[i] + raw[(i + 1) % N]) / 4; // round the bays off
   const outline = (u) => { // smooth closed curve through the lobes
@@ -251,7 +252,7 @@ export function puddle(add, x, z, rad, rng) {
   add('wax', geo, mat(x, 0.001 + rng() * 0.002, z, 0, rng() * 6), tint);
   for (let k = 0; k < 3; k++) { // drops that splashed clear (hashed from the place, so the level's random sequence is untouched)
     const a = hash3(x * 50 | 0, z * 50 | 0, k) * 6.28, d = rad * (1.15 + 0.35 * hash3(z * 50 | 0, x * 50 | 0, k + 9)), s = 0.012 + 0.022 * hash3(k, x * 50 | 0, z * 50 | 0);
-    add('wax', G.lump, mat(x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, 0, 0, s, s * 0.35, s), tint);
+    add('wax', G.dab, mat(x + Math.cos(a) * d, 0.001, z + Math.sin(a) * d, 0, 0, 0, s, s * 0.35, s), tint);
   }
 }
 

@@ -1,12 +1,12 @@
 // Hiding features check: (1) brain rules in node (breath / gasp / table entry / vents), (2) in-browser run of
 // breath holding, tables, vent crawl, camera-shake setting. Usage:
-//   node tools/test-hiding.mjs http://localhost:8104/?debug=1 /tmp/hiding
+//   node tools/test-hiding.mjs http://localhost:8080/?debug=1 /tmp/hiding
 import { chromium } from 'playwright';
 import { Grid } from '../src/core/grid.js';
 import { Brain } from '../src/enemy/brain.js';
 import { pickVents, pickTables } from '../src/world/hidePlacement.js';
 
-const url = process.argv[2] || 'http://localhost:8104/?debug=1';
+const url = process.argv[2] || 'http://localhost:8080/?debug=1';
 const shots = process.argv[3] || '/tmp/hiding';
 let fails = 0;
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails++; };
@@ -87,7 +87,8 @@ try {
   await wait(300);
   const hint = await ev(() => window.__game.__ev.msgs.join(' | '));
   check(/hold your breath/i.test(hint), 'first-hide breath hint shown');
-  await page.keyboard.down('Space'); await wait(1000);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => window.__game.debug.hideInfo().stamina < 0.95, null, { timeout: 15000 }).catch(() => {}); // game time: slow machines need longer
   let i = await info();
   check(i.breathHeld && i.stamina < 0.95, `holding breath drains stamina (${i.stamina})`);
   const fx = await ev(() => ({ post: window.__game.post.hideTarget, muffle: window.__game.audio.breathing?.muffle.frequency.value }));

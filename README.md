@@ -71,7 +71,7 @@ on-screen Run / Crouch / Light / Use buttons and a pause button.
 - The Tallow Man is **blind**. It hears footsteps (sprinting carries far, walking less, crouching barely) and it is
   **drawn to light**: shining the flashlight at it, or having it on nearby, gets its attention fast.
 - Break line of sight, kill your light, and **hide in a locker** to lose it. If it sees you climb in, it will open the door.
-- Batteries refill the flashlight. Five notes tell the story of the place.
+- Batteries refill the flashlight. Thirteen notes tell the story of the place.
 - **Bottles** lie around the floor: throw one and the crash draws the Tallow Man to where it breaks.
 - **Candles** give a small warm light for about 90 s. They don't give you away, but if it passes close it comes to the
   flame and pinches it out.
@@ -101,7 +101,7 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
   The mic is only measured for loudness in your browser; nothing is recorded or sent. Headphones work best.
 - **Puzzles**: a valve sequence in the boiler room (the order is chalked on a tunnel wall) and a keypad cage whose code is
   in a note. Fuse and battery spots change every run.
-- **Wax presses** save your progress (3 uses per run); after death you can return to the last press. The save covers items, doors, effigies, notes, lamps, sanity, the monster's form and scares (achievements and the run timer are never rolled back).
+- **Wax presses** save your progress (3 uses per run); after death you can return to the last press, and **Continue** on the main menu picks the run up again after you close the tab. The save covers items, doors, effigies, notes, lamps, sanity, the monster's form and scares (achievements and the run timer are never rolled back).
 - **Second ending**: free the three workers sealed in wax (hold your light on them, then break them) before you leave.
 - **The Tallow Man hunts**: if it hasn't found you for a while it drifts toward your part of the floor and follows
   noises it "heard" a few rooms away; after a chase it backs off for a minute or two.
@@ -156,7 +156,7 @@ Plain ES modules, no build step, no backend. `index.html` maps `three` to the ve
 ```
 index.html            canvas + #ui overlay + import map
 server.mjs            zero-dependency static server (npm start)
-src/main.js           builds the shared `game` context, state machine (menu/playing/paused/note/dead/won), main loop
+src/main.js           builds the shared `game` context, state machine (menu/playing/paused/note/escaping/dead/won), main loop
 src/core/
   map.js              the level as an ASCII grid (45 x 43 cells of 3 m)
   grid.js             collision (circle vs cells), line of sight (grid DDA), A* pathfinding with path smoothing
@@ -173,7 +173,9 @@ src/enemy/            brain.js (senses, awareness, patrol/investigate/chase/sear
 src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heartbeat, positional enemy voice (HRTF),
                       reverb, one-shot effects; mic.js: opt-in microphone hearing
 src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
-src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge (spacing rules)
+src/world/scares.js   scare director: knock, lamp burst, figure in the corridor, power surge, plus 3 of 4 more dealt per run
+src/world/escape.js   the lift ride between taking the lift and the win screen
+src/core/diskSave.js  the last wax-press save in localStorage and the menu's Continue
 src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
 assets/models/        tallow.glb (the monster), soul.glb (the trapped souls) and locker.glb, made in
                       Blender, loaded with GLTFLoader; each has a procedural fallback
@@ -187,6 +189,9 @@ Modules never import each other. Each gets the shared `game` object (`game.playe
 `DESIGN.md` has the full contracts; `DECISIONS.md` lists the choices made along the way.
 
 ### Testing
+
+`npm test` runs every check in `tools/` (`npm test -- level doors` runs only those). `node tools/balance.mjs` plays whole runs
+in fast-forward and prints how long they took.
 
 `tools/play.mjs` launches Chrome with Playwright, clicks Play and injects `tools/bot.js`, which plays the game through
 the real input object (held keys and E presses), with the monster fully active. It logs every pickup, enemy state

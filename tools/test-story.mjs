@@ -86,7 +86,7 @@ try {
   }
 
   // freed ending
-  await page.evaluate(() => { const g = window.__game; g.debug.freeWorkers(3); g.debug.giveFuses(5); g.world.exitInteractable.interact(); });
+  await page.evaluate(() => { const g = window.__game; g.debug.freeWorkers(3); g.debug.giveFuses(5); g.world.exitInteractable.interact(); if (g.state === 'escaping') g.escape.finish(); }); // skip the lift ride
   await page.waitForTimeout(2200);
   const end = await page.evaluate(() => ({ ev: window.__ev.filter(x => x[0] === 'ending').map(x => x[1]), cls: document.getElementById('screen-win').className, title: document.querySelector('#screen-win .end-title').textContent }));
   check(end.ev.length === 1 && end.ev[0].kind === 'freed', `ending event ${JSON.stringify(end.ev)}`);

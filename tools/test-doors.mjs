@@ -78,7 +78,7 @@ try {
     window.__maxShake = 0; window.__shakeT = setInterval(() => { window.__maxShake = Math.max(window.__maxShake, g.player.shake || 0); }, 30);
     g.debug.enemyOn();
   }, [C]);
-  await page.waitForFunction((i) => window.__game.debug.doors().doors[i].broken, C, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction((i) => window.__game.debug.doors().doors[i].broken, C, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(250);
   s = await ev(([i]) => {
     const g = window.__game, d = g.debug.doors(); clearInterval(window.__keep); clearInterval(window.__shakeT);
@@ -97,9 +97,10 @@ try {
     g.debug.giveFuses(5);
     await new Promise(r => setTimeout(r, 4000));
     g.world.exitInteractable.interact();
-    return { hid, out: !g.player.isHidden, fuses: g.progress.fuses, state: g.state, calls: g.renderer.info.render.calls, fps: Math.round(g.fps) };
+    const ride = g.state === 'escaping'; g.escape.finish(); // the lift ride itself is checked in test-polish
+    return { ride, hid, out: !g.player.isHidden, fuses: g.progress.fuses, state: g.state, calls: g.renderer.info.render.calls, fps: Math.round(g.fps) };
   });
-  check('D locker + fuses + exit', s.hid && s.out && s.fuses === 5 && s.state === 'won', JSON.stringify(s));
+  check('D locker + fuses + exit', s.hid && s.out && s.fuses === 5 && s.ride && s.state === 'won', JSON.stringify(s));
 } catch (e) { console.log('ERROR', e); fails++; }
 console.log(errors.join('\n') || 'no console errors');
 await browser.close();

@@ -322,3 +322,14 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - Rig changes: new `jaw` bone (15 in all), shorter neck, wider shoulders, head enlarged 1.24x so the face reads in the dark. Death pose re-tuned to frame the face.
 - Its candlelight on the head and shoulders is faked in the material (no extra scene light). Without the .glb the simple procedural figure still stands in.
 - tallow.glb grew from 0.6 to 4.3 MB; the test limit is now 4.5 MB.
+
+## Polish pass, Dec 2026
+- **Save on disk** (`src/core/diskSave.js`): every run now has a seed. A press stores seed + snapshot + clock in `tallow.run.v1`; Continue reloads with that seed and restores on the first click (the click also unlocks audio and the mouse). A win deletes it. Raise `VERSION` there whenever the map or the random layout changes, or old saves would restore into the wrong floor.
+- **Lift ride** (`src/world/escape.js`, state `escaping`, ~8 s, skippable): the car stays still and a shell of shaft wall slides down around it. The run clock stops when you take the lift, so the ride never costs time.
+- **Scares**: 3 of 4 extra ones (`DECK` in scares.js) are dealt per run in random order at random gaps, under the same spacing rules as before.
+- **Light**: ambient, torch and lamp-off fill raised, vignette eased. The monster's senses do not read any of these values, so difficulty is unchanged.
+- **Walls**: finish per room in `ROOM_WALLS` (world.js), all drawn by `wallTexture(size, style)`.
+- **Props**: `puddle()`, `vat()` and `chain()` keep the exact number of random draws they had, so the rest of the level's layout did not move.
+- **Death**: one short red flash instead of a white/red strobe; text sits low so the face stays visible.
+- **Touch**: item buttons appear only while you carry the item, Breath only while hidden. Hints name the touch button instead of a key.
+- **Tests**: `debug.manual` + `debug.step(seconds)` run exact game time without the page's loop.
