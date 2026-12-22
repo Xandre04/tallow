@@ -44,9 +44,9 @@ function fallbackFigure() {
   return { geometry, flame: new THREE.Vector3(0, 1.36, 0.04) };
 }
 
-/** Amber wax: baked colour, warm emissive glow that is stronger near the flame, at thin edges and with heat. */
+/** Pale wax: baked colour, warm emissive glow that is stronger near the flame, at thin edges and with heat. */
 function waxMaterial({ flame, map = null, normalMap = null }, near = 1) {
-  const m = new THREE.MeshStandardMaterial({ map, normalMap, color: map ? 0xa88f58 : 0xb0602a, roughness: 0.42, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, color: map ? 0x91897b : 0xb0602a, roughness: 0.42, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
   const u = { uGlow: { value: 0.35 }, uFlame: { value: flame.clone() }, uMelt: { value: 0 }, uSoft: { value: 0 }, uLit: { value: 1 }, uNear: { value: near } };
   m.userData.uniforms = u;
   m.onBeforeCompile = (sh) => {
@@ -69,7 +69,7 @@ function waxMaterial({ flame, map = null, normalMap = null }, near = 1) {
         float d = distance(vSoulPos, uFlame);
         float nearFlame = uLit * uNear * (exp(-d * d * 7.0) * 0.9 + exp(-d * 2.2) * 0.45);
         float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.2);
-        totalEmissiveRadiance = diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * (uGlow * (0.18 + nearFlame) + rim * (0.12 + 0.5 * uGlow));
+        totalEmissiveRadiance = diffuseColor.rgb * vec3(1.0, 0.80, 0.56) * 1.35 * (uGlow * (0.18 + nearFlame) + rim * (0.12 + 0.5 * uGlow));
       }`);
   };
   m.customProgramCacheKey = () => 'soul-wax';

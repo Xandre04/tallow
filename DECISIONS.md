@@ -339,3 +339,4 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - Gameplay is the same (heat, noise, freeing, ending). The aim point and prompt moved from 1.2 to 1.1 m because they kneel.
 - The crying one has its flame in front of its face: its own near-flame glow is turned down and the shared soul light sits higher, or the face bleaches out.
 - `debug.souls()` reports `pose` instead of `staff`.
+- Pale ivory wax instead of the old amber, at the owner's request; the warmth comes from the flame light and the emissive tint only.

@@ -3,7 +3,7 @@
 #   python blender/soul.py --render /tmp/soul.png     also renders the three of them (Cycles, CPU)
 #
 # Three people who were praying when the wax took them, and still are. Each is a whole gaunt human figure drowned in
-# amber wax, and each has become a candle in a different way:
+# pale candle wax, and each has become a candle in a different way:
 #   soul_0  kneels with palms together and head bowed; the candle grows out of the crown
 #   soul_1  kneels with fingers locked and face thrown up, crying out; the wick stands in the open mouth
 #   soul_2  has sunk to the waist and holds joined hands over the head; the fingertips burn. Others are under the surface
@@ -274,14 +274,14 @@ def paint(s, g, P):
     ao = np.ones(len(P), np.float32)
     for d, w in ((0.005, 0.3), (0.013, 0.35), (0.034, 0.4)): ao -= w * np.clip(1 - g.sample(P + n * d) / d, 0, 1)
     ao = np.clip(ao, 0, 1); thin = 1 - np.clip(-g.sample(P - n * 0.016) / 0.015, 0, 1)
-    c = np.tile(lin((0.76, 0.42, 0.15)), (len(P), 1)).astype(np.float32)                                                 # amber
-    c = mix(c, lin((0.88, 0.60, 0.27)), sm(-0.2, 0.7, N(0.10, 11))); c = mix(c, lin((0.58, 0.25, 0.07)), sm(0.0, 0.8, N(0.07, 12, 1.8)) * 0.8)
-    c = mix(c, lin((0.50, 0.21, 0.07)), sm(0.2, 0.8, N(0.012, 13, 9.0)) * 0.45)                                           # streaks
-    c = mix(c, lin((0.98, 0.76, 0.42)), thin * 0.55); c = mix(c, lin((0.95, 0.72, 0.38)), sm(0.45, 1.0, n[:, 1]) * 0.35)      # light comes through where it is thin
-    for p, r, k in s.skin: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.86, 0.68, 0.47)), sm(1.0, 0.45, d / r) * k * 0.62)   # skin, just under the wax
-    v = np.abs(N(0.026, 15, 1.6) + 0.45 * N(0.011, 16)); c = mix(c, lin((0.45, 0.13, 0.08)), (1 - sm(0, 0.07, v)) * 0.35)
-    c = mix(c, lin((0.30, 0.12, 0.04)), sm(0.10, 0.0, P[:, 1]) * 0.55); c = mix(c, lin((0.22, 0.10, 0.04)), sm(0.3, 0.9, N(0.05, 18)) * sm(0.35, 0.02, P[:, 1]) * 0.6)     # floor dirt
-    c = c * (0.13 + 0.87 * ao ** 1.4)[:, None]; c = mix(c, c * lin((0.95, 0.55, 0.40)), 1 - ao)
+    c = np.tile(lin((0.86, 0.81, 0.70)), (len(P), 1)).astype(np.float32)                                                 # old church candles
+    c = mix(c, lin((0.93, 0.90, 0.82)), sm(-0.2, 0.7, N(0.10, 11))); c = mix(c, lin((0.78, 0.69, 0.52)), sm(0.0, 0.8, N(0.07, 12, 1.8)) * 0.7)
+    c = mix(c, lin((0.66, 0.56, 0.40)), sm(0.2, 0.8, N(0.012, 13, 9.0)) * 0.35)                                           # streaks
+    c = mix(c, lin((0.97, 0.92, 0.80)), thin * 0.5); c = mix(c, lin((0.95, 0.92, 0.84)), sm(0.45, 1.0, n[:, 1]) * 0.35)      # light comes through where it is thin
+    for p, r, k in s.skin: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.84, 0.76, 0.66)), sm(1.0, 0.45, d / r) * k * 0.45)   # skin, just under the wax
+    v = np.abs(N(0.026, 15, 1.6) + 0.45 * N(0.011, 16)); c = mix(c, lin((0.58, 0.42, 0.38)), (1 - sm(0, 0.07, v)) * 0.3)
+    c = mix(c, lin((0.56, 0.49, 0.38)), sm(0.10, 0.0, P[:, 1]) * 0.55); c = mix(c, lin((0.30, 0.25, 0.19)), sm(0.3, 0.9, N(0.05, 18)) * sm(0.35, 0.02, P[:, 1]) * 0.6)     # floor dirt
+    c = c * (0.13 + 0.87 * ao ** 1.4)[:, None]; c = mix(c, c * lin((0.97, 0.84, 0.70)), 1 - ao)
     for p, r, k in s.dark: c = mix(c, lin((0.12, 0.035, 0.015)), sm(1, 0.45, np.linalg.norm(P - p, axis=1) / r) * k)
     for p in s.S.prims:
         lo, hi = p.bounds(0.004); i = np.nonzero(((P > lo) & (P < hi)).all(1))[0] if p.mat != 'wax' else ()
@@ -290,7 +290,7 @@ def paint(s, g, P):
         if p.mat == 'line': c[i] = mix(c[i], lin((0.16, 0.05, 0.02)), sm(0.0022, 0.0004, d) * 0.85)
         elif p.mat == 'tooth': c[i] = mix(c[i], lin((0.72, 0.58, 0.36)), sm(0.0018, 0.0008, d))
         elif p.mat == 'wick': c[i] = mix(c[i], lin((0.035, 0.025, 0.02)), sm(0.0035, 0.0015, d))
-    d = np.linalg.norm(P - s.flame, axis=1); c = mix(c, lin((1.0, 0.86, 0.55)), sm(0.10, 0.045, d) * 0.55 * (c.sum(1) > 0.05))    # molten round the wick
+    d = np.linalg.norm(P - s.flame, axis=1); c = mix(c, lin((1.0, 0.94, 0.80)), sm(0.10, 0.045, d) * 0.55 * (c.sum(1) > 0.05))    # molten round the wick
     return np.clip(c, 0, 1)
 
 def build(i):
