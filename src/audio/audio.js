@@ -39,7 +39,7 @@ export class AudioSystem {
     this.losTimer = 0;
     this.enemyLos = true;
     this.firstLos = false;
-    this.enemyStepAcc = 0;
+    this.enemySteps = 0;
     this.lastEnemyX = NaN; this.lastEnemyZ = NaN;
     this.enemySpeed = 0;
     this.sniffTimer = 2;
@@ -488,12 +488,11 @@ export class AudioSystem {
     }
 
     if (game.state !== 'playing') return;
-    // its own heavy footsteps, synced to distance travelled
-    const stride = chase ? 2.0 : 1.5;
-    if (this.enemySpeed > 0.25) {
-      this.enemyStepAcc += moved;
-      if (this.enemyStepAcc >= stride) {
-        this.enemyStepAcc = 0;
+    // its own heavy footsteps, one each time a foot comes down
+    const steps = en.model?.gait.footfalls ?? 0;
+    if (steps !== this.enemySteps) {
+      this.enemySteps = steps;
+      if (this.enemySpeed > 0.25) {
         this.playSfx('enemyStep', null, { level: chase ? 1 : 0.7 }); // enemy bus: follows it, muffled by walls
       }
     }

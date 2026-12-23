@@ -340,3 +340,11 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - The crying one has its flame in front of its face: its own near-flame glow is turned down and the shared soul light sits higher, or the face bleaches out.
 - `debug.souls()` reports `pose` instead of `staff`.
 - Pale ivory wax instead of the old amber, at the owner's request; the warmth comes from the flame light and the emissive tint only.
+
+## Movement of the Tallow Man (gait.js)
+
+- "Make the animations better" was read as the monster's movement, after a comment on its running clip. Its look (model, wax, flames) and its speeds, hearing and reach are unchanged.
+- Feet are planted by `src/enemy/gait.js` and the legs solved to reach them, instead of swinging on sine waves. Planted feet used to skate at 1.2 m/s walking and 2.8 m/s running; now 0.04 and 0.17. `tools/test-monster.mjs` checks it.
+- The chase is on all fours: the hands really run on the floor. Within about 4 m it rears up and claws, one arm after the other. This is only animation: the kill distance is the same.
+- Its footstep sound now plays when a foot lands, so steps are heard a little more often than before (about 2.5 a second in a chase, was 2).
+- Mid-stride freezes were dropped while it walks (they looked like stutter); it still freezes when standing.

@@ -2,6 +2,7 @@
 // and its procedural animation. One skinned mesh (15 bones) + 2 Points objects for the wick flames.
 // If the file cannot be loaded, a simple procedural wax figure on the same rig stands in for it.
 import * as THREE from 'three';
+import { Gait, Spring, solveLimb } from './gait.js';
 
 // ------------------------------------------------------------------ noise
 function hash3(x, y, z) {
@@ -226,6 +227,7 @@ const tr = (t, f, a) => Math.sin(t * f) * a + Math.sin(t * f * 1.7 + 1.3) * a * 
 // ------------------------------------------------------------------ the figure
 // too tall (~2.9 m upright, ~2.7 m stooped), arms that hang past the knees, a long neck (blender/tallow_man.py matches)
 const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.74, FORE = 0.74;
+const LEG_MAX = (THIGH + SHIN) * 0.985;
 const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.36, SH_X = 0.235, HIP_X = 0.1, JAW_Y = 0.114;
 
 export class TallowModel {
@@ -235,7 +237,12 @@ export class TallowModel {
     this.flameMat = makeFlameMaterial();
     this.root = new THREE.Group(); this.root.name = 'TallowMan';
     this.parts = [];
-    this.phase = 0; this.time = 0;
+    this.time = 0;
+    this.gait = new Gait(); this.hipY = 1.33; this.turnBlend = 0; this.lungeBlend = 0; this.lastVz = 0;
+    this.leanS = new Spring(1.1, 0.45); this.rollS = new Spring(3.2, 0.5); this.leadS = new Spring(1.8, 0.6);
+    this.armS = [new Spring(1.25, 0.4), new Spring(1.1, 0.4)]; this.foreS = [new Spring(1.5, 0.35), new Spring(1.35, 0.35)];
+    this._motion = { vx: 0, vz: 0, turn: 0 }; this._gaitPose = { run: 0, crouch: 0, hands: 0 }; this._limb = { a: 0, b: 0, k: 0 };
+    this._v = new THREE.Vector3(); this._hipsInv = new THREE.Matrix4(); this._chestInv = new THREE.Matrix4();
     this.moveBlend = 0; this.armBlend = 0; this.sniffBlend = 0; this.alertBlend = 0; this.deathBlend = 0; this.reachBlend = 0;
     this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.7, chest: 1.25, neck: 1.6, head: -2.5, tilt: 0.42, shX: -2.2, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
     this.runBlend = 0; this.breathT = 0; this.jawT = 0;
@@ -528,129 +535,168 @@ export class TallowModel {
   }
 
   /**
-   * a: { speed m/s, sniff bool, armsUp 0..1, alert 0..1, reach bool, death 0..1, frozen }
-   * Walking it stalks (high, careful steps that snap forward and hang, arms swinging late and limp, head held
-   * still and forward like a heron's); in a chase it drops onto its long arms and lopes, claws raking the floor
-   * ahead of it, face up. Standing it breathes (an irregular, shuddering swell of the wax), twitches (a joint snaps
-   * to a new angle and holds), sometimes freezes mid-motion and then jumps on, and when it listens it cocks its
-   * head far over and holds it there, then snaps it to the other side.
+   * a: { speed m/s, sniff bool, armsUp 0..1, alert 0..1, reach bool, death 0..1, frozen,
+   *      vx, vz (ground velocity in its own frame; default straight ahead at `speed`), turn rad/s, lunge 0..1 }
+   * Feet, and on all fours the hands, are planted on the floor by gait.js and the body is carried over them.
+   * Walking it stalks: the left foot is picked up high and placed, the right one drags and the body sinks onto it,
+   * arms swinging late and limp, head held still like a heron's. In a chase it drops onto its long arms and
+   * scrambles on all fours, face up; close enough to grab, it rears off the floor and claws with one arm after the
+   * other. Standing it breathes, shifts its weight, twitches, and steps round when it turns. Listening, it sinks
+   * down onto one hand and cocks its head far over, then snaps it to the other side.
    */
   update(dt, a) {
     this.time += dt;
-    const t = this.time, lerp = THREE.MathUtils.lerp, R = this.rng;
+    const t = this.time, lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, R = this.rng;
     const speed = a.speed || 0;
     this.moveBlend += (Math.min(1, speed / 1.4) - this.moveBlend) * kf(6, dt);
     const runT = (a.alert || 0) > 0.75 ? THREE.MathUtils.smoothstep(speed, 1.6, 3.0) : 0;
-    this.runBlend += (runT - this.runBlend) * kf(runT > this.runBlend ? 5 : 2.5, dt);
+    this.runBlend += (runT - this.runBlend) * kf(runT > this.runBlend ? 5 : 3, dt);
     this.armBlend += ((a.armsUp || 0) - this.armBlend) * kf(a.armsUp ? 4 : 2, dt);
     this.sniffBlend += ((a.sniff ? 1 : 0) - this.sniffBlend) * kf(3, dt);
     this.alertBlend += ((a.alert || 0) - this.alertBlend) * kf(2, dt);
     this.reachBlend += ((a.reach ? 1 : 0) - this.reachBlend) * kf(6, dt);
+    this.lungeBlend += ((a.lunge || 0) - this.lungeBlend) * kf(a.lunge ? 11 : 4, dt);
     this.deathBlend += ((a.death || 0) - this.deathBlend) * kf(14, dt);
     const mv = this.moveBlend, run = this.runBlend, arm = this.armBlend, sn = this.sniffBlend, al = this.alertBlend, D = this.deathBlend, re = this.reachBlend;
-    const stalk = mv * (1 - run), rear = arm * (1 - run);
+    const lu = this.lungeBlend * run;
+    const stalk = mv * (1 - run), rear = arm * (1 - run), still = 1 - mv;
     const agit = Math.max(al, sn);
 
-    // gait: long stalking strides; in the lope a longer cycle. The stalk's steps snap forward then hang.
-    const stride = lerp(2.1, 2.9, run);
-    const warp = 1 + 0.65 * stalk * Math.sin(this.phase * 2 - 0.6);
-    this.phase += speed * dt * (Math.PI * 2 / stride) * Math.max(0.2, warp);
-    const ph = this.phase;
-    // the right leg drags (shorter, late swing); its step dips the whole body
-    const phL = ph, phR = ph + Math.PI + 0.35 * Math.sin(ph) * (1 - run);
-    const sL = Math.sin(phL), sR = Math.sin(phR);
-    const ampL = lerp(0.52, 0.7, run), ampR = lerp(0.34, 0.66, run);
-    const crouch = 0.1 + 0.12 * sn + 0.5 * run + 0.06 * rear;
-    const lift = lerp(1.2, 0.9, run);                                   // high, careful knee lift when stalking
-    const L = this.legs[0], Rr = this.legs[1];
-    L.th.rotation.x = -ampL * mv * sL - crouch;
-    L.kn.rotation.x = crouch * 1.7 + lift * mv * Math.max(0, Math.cos(phL));
-    Rr.th.rotation.x = -ampR * mv * sR - crouch;
-    Rr.kn.rotation.x = crouch * 1.7 + lift * 0.6 * mv * Math.max(0, Math.cos(phR));
-    L.th.rotation.z = 0.04; Rr.th.rotation.z = -0.07 - 0.05 * stalk; // knock-kneed drag
-    const lurch = Math.pow(Math.max(0, Math.sin(phR - 0.4)), 6) * stalk;
-    const drop = THIGH * (1 - Math.cos(crouch)) + SHIN * (1 - Math.cos(crouch * 0.7));
-    this.hips.position.y = HIP_Y - 0.03 - drop - 0.045 * mv * Math.abs(Math.cos(ph)) - 0.07 * lurch + 0.05 * run * Math.sin(ph * 2);
-    this.hips.rotation.z = 0.06 * mv * Math.sin(ph) * (1 - run) - 0.05 * lurch;
-    this.hips.rotation.y = 0.08 * mv * Math.sin(ph);
+    // steps
+    const turn = clamp(a.turn || 0, -6, 6);
+    this.turnBlend += (turn - this.turnBlend) * kf(7, dt);
+    const tn = this.turnBlend;
+    const crawl = run * (1 - lu), prop = sn * still * (1 - re);            // hands carrying it: both, or one while listening
+    const g = this.gait, mo = this._motion, gp = this._gaitPose;
+    mo.vx = a.vx ?? 0; mo.vz = a.vz ?? speed; mo.turn = turn;
+    gp.run = run; gp.crouch = Math.max(sn, rear); gp.hands = Math.max(crawl, prop);
+    g.update(dt, mo, gp);
+    const bounce = g.bounce() * mv, sway = g.sway() * mv, swing = g.swing() * mv;
+    const limp = Math.max(0, -sway) * stalk;                               // weight sinking onto the bad right leg
 
     // spasms: one joint at a time snaps to a new angle, holds, and slowly lets go
     const S = this.spasm;
     S.t -= dt;
     if (S.t <= 0 && D < 0.01) {
-      S.t = (agit > 0.4 ? 0.3 : 0.7) + R() * (agit > 0.4 ? 1.1 : 2.6);
+      S.t = (agit > 0.4 ? 0.5 : 0.9) + R() * (agit > 0.4 ? 1.6 : 2.8);
       const k = Math.floor(R() * 7), sd = R() < 0.5 ? 0 : 1, sg = R() < 0.5 ? -1 : 1;
-      if (k <= 1) { S.tgt.hz = sg * (0.35 + 0.45 * R()); S.tgt.hy = (R() - 0.5) * 0.9; S.tgt.hx = (R() - 0.5) * 0.4; }
-      else if (k === 2) S.tgt.sh[sd] = 0.25 + 0.3 * R();
-      else if (k === 3) S.tgt.el[sd] = -(0.35 + 0.5 * R());
-      else if (k === 4) S.tgt.wr[sd] = -(0.5 + 0.5 * R());
-      else if (k === 5) S.tgt.ch = sg * (0.08 + 0.12 * R());
-      else if (run < 0.2) S.freeze = 0.25 + R() * 0.7;                     // stops dead, then jumps on
+      if (k <= 1) { S.tgt.hz = sg * (0.3 + 0.4 * R()); S.tgt.hy = (R() - 0.5) * 0.8; S.tgt.hx = (R() - 0.5) * 0.35; }
+      else if (k === 2) S.tgt.sh[sd] = 0.2 + 0.25 * R();
+      else if (k === 3) S.tgt.el[sd] = -(0.3 + 0.5 * R());
+      else if (k === 4) S.tgt.wr[sd] = -(0.4 + 0.5 * R());
+      else if (k === 5) S.tgt.ch = sg * (0.06 + 0.1 * R());
+      else if (mv < 0.1) S.freeze = 0.25 + R() * 0.7;                      // standing, it stops dead, then goes on
       S.hold = 0.12 + R() * 0.5;
     }
     S.hold -= dt;
-    const snap = kf(30, dt), rel = S.hold > 0 ? 0 : kf(1.3, dt);
+    const snap = kf(24, dt), rel = S.hold > 0 ? 0 : kf(1.6, dt);
     for (const k of ['hz', 'hy', 'hx', 'ch']) { S.tgt[k] *= 1 - rel; S.cur[k] += (S.tgt[k] - S.cur[k]) * snap; }
     for (const k of ['sh', 'el', 'wr']) for (let i = 0; i < 2; i++) { S.tgt[k][i] *= 1 - rel; S.cur[k][i] += (S.tgt[k][i] - S.cur[k][i]) * snap; }
     const C = S.cur;
     if (S.freeze > 0) S.freeze -= dt;
-    const frozen = S.freeze > 0 && D < 0.01;
+    const frozen = S.freeze > 0 && mv < 0.3 && D < 0.01;
 
     // breathing: a slow swell of the ribs, a held beat, a shuddering let-out, a pause. Faster when agitated.
     this.breathT += dt / lerp(4.2, 1.7, agit);
     const bp = this.breathT % 1, sm = (x) => x * x * (3 - 2 * x);
     const breath = bp < 0.42 ? sm(bp / 0.42) : bp < 0.58 ? 1 : bp < 0.82 ? (1 - sm((bp - 0.58) / 0.24)) * (1 + 0.12 * Math.sin(t * 43)) : 0;
 
-    // torso: stooped, folding forward into the lope, rearing up when it threatens
-    const stoop = STOOP + 0.25 * sn + 0.12 * lurch + 0.62 * run + 0.05 * mv * al - 0.12 * rear + 0.035 * breath;
-    this.chest.rotation.x = stoop + 0.07 * run * Math.sin(ph * 2 + 0.5);
-    this.chest.rotation.z = 0.07 * (1 - run) - 0.04 * stalk * Math.sin(ph) + 0.08 * lurch + C.ch;
-    this.chest.rotation.y = -0.1 * stalk * Math.sin(ph) + 0.14 * run * Math.sin(ph);
+    // hips: over the feet, dropping onto each one; a leap between steps in the chase
+    const shift = still * (1 - run) * (0.055 * Math.sin(t * 0.43) + 0.02 * Math.sin(t * 1.1));
+    const tug = re * Math.pow(Math.max(0, Math.sin(t * 6.5)), 3);          // hauling at a locker door
+    this.hips.position.x = 0.055 * sway * (1 - 0.6 * run) + shift;
+    this.hips.position.z = 0.02 * still * Math.sin(t * 0.31) - 0.08 * tug;
+    let hy = lerp(1.33, 1.2, run) + 0.02 * breath * still - 0.27 * sn * still - 0.03 * sn * mv - 0.05 * rear - 0.05 * re + 0.06 * lu
+      + bounce * lerp(0.03, -0.075, run) - 0.055 * limp;
+    for (const f of g.feet) if (f.u < 0) {                                  // never higher than a planted leg can reach
+      const dx = f.x - this.hips.position.x - f.side * HIP_X, dz = f.z - this.hips.position.z;
+      hy = Math.min(hy, 0.05 + Math.sqrt(Math.max(0.5, LEG_MAX * LEG_MAX - dx * dx - dz * dz)));
+    }
+    this.hipY += (hy - this.hipY) * kf(22, dt || 1);
+    this.hips.position.y = this.hipY;
+    this.hips.rotation.z = -0.05 * sway * (1 - run) + 0.07 * limp - 0.6 * shift - 0.035 * tn * run;
+    this.hips.rotation.y = -0.13 * swing * (1 - 0.3 * run);
+
+    // torso: stooped, folding forward onto the arms in the chase, rearing up when it threatens; the shoulders turn
+    // against the hips, lean into a turn and trail behind a start or a stop
+    const pull = this.leanS.update(clamp((mo.vz - this.lastVz) / Math.max(dt, 1 / 120), -8, 8) * 0.014, dt);
+    this.lastVz = mo.vz;
+    const stoop = STOOP + 0.33 * sn + 0.08 * limp + 0.66 * run - 0.3 * lu + 0.05 * mv * al - 0.12 * rear + 0.035 * breath + 0.2 * re - 0.22 * tug + pull;
+    this.chest.rotation.x = stoop - 0.03 * bounce * (1 - run) + 0.1 * run * Math.cos((g.cycle - 0.12) * Math.PI * 4);
+    this.chest.rotation.z = 0.07 * (1 - run) + 0.03 * sway * (1 - run) - 0.09 * limp + 0.8 * shift - 0.05 * tn * (0.4 + 0.6 * run) + C.ch;
+    this.chest.rotation.y = 0.24 * swing * (1 - 0.35 * run) + 0.06 * tn * (1 - run) + sn * still * 0.22 * Math.sin(t * 0.55) + 0.3 * lu * Math.sin(t * 8.5);
     const bx = 1 + 0.045 * breath, by = 1 - 0.01 * breath, bz = 1 + 0.06 * breath;
     this.chest.scale.set(bx, by, bz);
     this.neck.scale.set(1 / bx, 1 / by, 1 / bz);                         // only the ribs swell
 
-    // head: the neck juts forward like a vulture's; the head is cocked back up so the face looks ahead.
+    // legs: reach for where the feet are planted
+    const v = this._v, out = this._limb;
+    this.hips.updateMatrix(); this.chest.updateMatrix();
+    this._hipsInv.copy(this.hips.matrix).invert();
+    this._chestInv.multiplyMatrices(this.hips.matrix, this.chest.matrix).invert();
+    this.legs.forEach((leg, i) => {
+      const f = g.feet[i];
+      // the foot is one piece with the shin: raise the ankle so that neither toe nor heel sinks into the floor
+      const tilt = leg.tilt || 0, tip = tilt > 0 ? 0.2 * Math.sin(tilt) : -0.06 * Math.sin(tilt);
+      v.set(f.x, f.y + 0.015 + tip, f.z).applyMatrix4(this._hipsInv).sub(leg.th.position);
+      solveLimb(v.x, v.y, v.z, THIGH, SHIN, 1, out);
+      leg.th.rotation.set(out.a, 0, out.b); leg.kn.rotation.x = out.k;
+      leg.tilt = out.a + out.k;
+    });
+
+    // head: the neck juts forward like a vulture's; the head is cocked back up so the face looks ahead, turns into
+    // a corner before the body does, and takes no part in the bobbing.
     // Listening: the head lowers and tips far over to one side, holds, then snaps to the other.
     const ls = this.listen;
     ls.t -= dt;
-    if (ls.t <= 0) { ls.t = 0.9 + R() * 2.2; ls.side = sn > 0.3 ? -Math.sign(ls.roll || 1) * (0.55 + 0.35 * R()) : 0; }
-    ls.roll += (ls.side - ls.roll) * kf(sn > 0.3 ? 16 : 3, dt);
-    const look = lerp(lerp(0.28, 0.6, sn), -0.08, run) - 0.1 * rear;          // world pitch of the face (+ = down)
+    if (ls.t <= 0) { ls.t = 1.1 + R() * 2.2; ls.side = sn > 0.3 ? -Math.sign(ls.roll || 1) * (0.55 + 0.35 * R()) : 0; }
+    ls.roll = this.rollS.update(ls.side, dt);
+    const lead = this.leadS.update(clamp(tn * 0.22, -0.6, 0.6), dt);
+    const look = lerp(lerp(0.28, 0.5, sn), -0.08 + 0.3 * lu, run) - 0.1 * rear;          // world pitch of the face (+ = down)
     if (!frozen) {
-      const nx = lerp(0.5 + 0.2 * sn - 0.1 * rear, -0.25, run);
+      const nx = lerp(0.5 + 0.15 * sn - 0.1 * rear, -0.25 + 0.2 * lu, run);
       this.neck.rotation.x = nx + C.hx * 0.4;
-      this.neck.rotation.y = sn * Math.sin(t * 0.6) * 0.2;
-      this.head.rotation.x = look - stoop - nx + C.hx * 0.6 + sn * (Math.sin(t * 2.2) > 0.4 ? Math.sin(t * 24) * 0.05 : 0);
-      this.head.rotation.y = C.hy + sn * Math.sin(t * 0.37) * 0.25;
-      this.head.rotation.z = lerp(0.22 + 0.08 * Math.sin(t * 0.7), 0, sn) + ls.roll + C.hz + 0.015 * Math.sin(t * 31) * agit;
+      this.neck.rotation.y = sn * Math.sin(t * 0.6) * 0.2 + 0.4 * lead - 0.5 * this.chest.rotation.y;
+      this.head.rotation.x = look - this.chest.rotation.x - nx + C.hx * 0.6 + sn * (Math.sin(t * 2.2) > 0.4 ? Math.sin(t * 24) * 0.04 : 0);
+      this.head.rotation.y = C.hy + sn * Math.sin(t * 0.37) * 0.25 + 0.6 * lead - 0.5 * this.chest.rotation.y;
+      this.head.rotation.z = lerp(0.22 + 0.08 * Math.sin(t * 0.7), 0, sn) * (1 - 0.7 * run) + ls.roll + C.hz + 0.012 * Math.sin(t * 31) * agit;
     }
 
     // jaw: hangs slack and shivers with the breath; all but shut while it listens, teeth ticking; torn wide in the
     // chase and over a victim (0 = as sculpted, already a wide scream; negative closes it)
     const tick = sn > 0.3 && Math.sin(t * 1.7) > 0.3 ? 0.05 * Math.abs(Math.sin(t * 26)) : 0;
-    const jaw = lerp(lerp(-0.14 + 0.08 * breath, -0.42, sn), 0.12 + 0.05 * Math.sin(t * 37), Math.max(run, rear * al)) + tick + (S.hold > 0 ? 0.1 * Math.abs(C.hz) : 0);
+    const jaw = lerp(lerp(-0.14 + 0.08 * breath, -0.42, sn), 0.06 - 0.1 * bounce * run + 0.12 * lu + 0.03 * Math.sin(t * 37), Math.max(run, rear * al)) + tick + (S.hold > 0 ? 0.1 * Math.abs(C.hz) : 0);
     if (!frozen) this.jawT += (jaw - this.jawT) * kf(run > 0.3 ? 14 : 7, dt);
     this.jaw.rotation.x = lerp(this.jawT, 0.3 + tr(t, 33, 0.03), D);
     this.jaw.rotation.z = 0.05 * Math.sin(t * 0.9) * (1 - run) + 0.08 * D * Math.sin(t * 2.3);
 
-    // arms: hanging past the knees and swinging late and limp; in the lope they reach out ahead and rake the
-    // floor in turn; rearing, they lift out wide; at a locker they reach for the door
-    for (const am of this.arms) {
-      const s = am.side, i = s > 0 ? 0 : 1;
-      const lag = Math.sin(ph + (s > 0 ? Math.PI : 0) - 1.0);
-      const hang = 0.2 * stalk * lag + 0.03 * Math.sin(t * 1.3 + s * 2) + 0.05 * sn;
-      const gp = ph + (s > 0 ? 0 : 2.4);
-      const gal = 0.6 + 0.6 * Math.sin(gp);
+    // arms: hanging past the knees, dragged along late and limp; in the chase the hands run on the floor; rearing,
+    // they lift out wide; at a locker they haul at the door; close to its prey they claw, one after the other
+    this.arms.forEach((am, i) => {
+      const s = am.side;
+      const hang = this.armS[i].update(-0.21 * s * swing * (1 - run) - 1.2 * pull + 0.03 * Math.sin(t * 1.3 + s * 2), dt);
+      const late = this.foreS[i].update(hang * 1.5, dt);
       const up = 1.75 + 0.1 * Math.sin(t * 1.9 + s) + 0.04 * Math.sin(t * 11 + s * 2);
-      let wa = lerp(hang, gal, run); wa = lerp(wa, up, rear); wa = lerp(wa, 1.25, re);
-      if (frozen && i === 0) continue;                                      // one arm hangs in the air while it is stopped
-      am.sh.rotation.x = -stoop - wa - C.sh[i] * 0.3;
-      am.sh.rotation.z = s * (0.06 + 0.5 * rear + 0.1 * run + 0.04 * sn + C.sh[i]);
-      am.el.rotation.x = -0.12 - 0.1 * stalk * Math.max(0, lag) - 0.5 * run * Math.max(0, Math.cos(gp)) - 0.35 * rear - 0.55 * re + C.el[i];
-      am.wr.rotation.x = -0.12 - 0.35 * rear - 0.3 * run * Math.max(0, -Math.sin(gp)) + 0.05 * Math.sin(t * 2.3 + s) + C.wr[i];
+      const claw = Math.sin(t * 8.5 + (s > 0 ? 0 : Math.PI)), hit = Math.max(0, claw);
+      let wa = lerp(hang, 0.6, run); wa = lerp(wa, up, rear); wa = lerp(wa, 1.3 - 0.25 * tug, re); wa = lerp(wa, 1.2 + 0.4 * claw, lu);
+      if (frozen && i === 0) return;                                        // one arm hangs in the air while it is stopped
+      let shx = -this.chest.rotation.x - wa - C.sh[i] * 0.3;
+      let shz = s * (0.07 + 0.5 * rear + 0.05 * run + 0.04 * sn + 0.12 * lu * hit + C.sh[i]) - (this.chest.rotation.z + this.hips.rotation.z) * 0.7 * (1 - rear);
+      let elx = Math.min(-0.04, -0.13 - Math.max(-0.1, late - hang) * 0.8 - 0.35 * rear - 0.45 * re - 0.35 * tug - 0.3 * lu - 0.5 * lu * hit + C.el[i]);
+      let wrx = -0.12 - 0.35 * rear - 0.4 * lu * hit + 0.05 * Math.sin(t * 2.3 + s) + (late - hang) * 0.8 + C.wr[i];
+      // a hand on the floor: both in the chase, the left one while it listens
+      const w = sm(clamp(Math.max(crawl, i === 0 ? prop : 0), 0, 1)) * (1 - D);
+      if (w > 0.001) {
+        const h = g.hands[i], air = h.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, h.u));
+        v.set(h.x, h.y + 0.19, h.z).applyMatrix4(this._chestInv).sub(am.sh.position);
+        solveLimb(v.x, v.y, v.z, UPPER, FORE, -1, out);
+        const flat = clamp(-1.08 + 0.7 * air - this.chest.rotation.x - out.a - out.k, -1.5, 0.7);
+        const near = shx + Math.atan2(Math.sin(out.a - shx), Math.cos(out.a - shx));
+        shx = lerp(shx, near, w); shz = lerp(shz, out.b, w); elx = lerp(elx, out.k, w); wrx = lerp(wrx, flat, w);
+      }
+      am.sh.rotation.x = shx; am.sh.rotation.z = shz; am.el.rotation.x = elx; am.wr.rotation.x = wrx;
       am.wr.rotation.z = -s * 0.15 * rear;
-    }
+    });
 
     // death: it has crawled over the fallen player: deep crouch, torso thrown forward, the long neck hanging down
     // so the face hangs right in front of the camera, both claws reaching past the view. Trembling.
@@ -658,6 +704,7 @@ export class TallowModel {
       const P = this.deathPose;
       for (const lg of this.legs) { lg.th.rotation.x = lerp(lg.th.rotation.x, P.thigh, D); lg.kn.rotation.x = lerp(lg.kn.rotation.x, P.knee, D); lg.th.rotation.z = lerp(lg.th.rotation.z, 0.35 * lg.side, D); }
       this.hips.position.y = lerp(this.hips.position.y, P.hipY, D);
+      this.hips.position.x *= 1 - D; this.hips.position.z *= 1 - D;
       this.hips.rotation.z = lerp(this.hips.rotation.z, 0, D); this.hips.rotation.y = lerp(this.hips.rotation.y, 0, D);
       this.chest.rotation.x = lerp(this.chest.rotation.x, P.chest + tr(t, 23, 0.012), D);
       this.chest.rotation.z = lerp(this.chest.rotation.z, 0.06, D);

@@ -45,6 +45,24 @@ try {
     const top = await ev(() => window.__game.debug.monsterTop?.());
     if (top !== undefined) check(top < 3.1, `${name}: crown flames top ${top.toFixed(2)} m under the 3.2 m ceiling`);
   }
+  // planted feet stay where they were put down while the body moves over them
+  for (const [name, speed, turn, alert] of [['walking', 1.6, 0, 0], ['turning', 0, 1.5, 0], ['running', 4.1, 0, 1]]) {
+    const skate = await ev(([speed, turn, alert]) => {
+      const g = window.__game; g.debug.monsterView(8, {}); g.debug.monsterViewStop();
+      const e = g.enemy, m = e.model, V = m.head.position.clone(), dt = 1 / 60; e.enabled = false;
+      let sum = 0, n = 0, prev = null;
+      for (let i = 0; i < 360; i++) {
+        const y = e.brain.yaw += turn * dt; e.position.x += Math.sin(y) * speed * dt; e.position.z += Math.cos(y) * speed * dt;
+        const a = { speed, sniff: false, armsUp: alert, alert, reach: false, death: 0 };
+        e.readMotion(dt, a); m.update(dt, a); e.syncMesh(); m.root.updateMatrixWorld(true);
+        const f = m.legs.map((l) => l.kn.localToWorld(V.clone().set(0, -0.72, 0)));
+        if (i > 120) m.gait.feet.forEach((q, k) => { if (q.u < 0) { sum += Math.hypot(f[k].x - prev[k].x, f[k].z - prev[k].z) / dt; n++; } });
+        prev = f;
+      }
+      e.enabled = true; return sum / n;
+    }, [speed, turn, alert]);
+    check(skate < Math.max(0.1, speed * 0.1), `${name}: planted feet skate ${skate.toFixed(2)} m/s`);
+  }
   const fps = await ev(() => window.__game.debug.info().fps);
   console.log('fps (SwiftShader, not representative):', fps);
   await ev(() => window.__game.debug.enemyPhase(true));

@@ -80,11 +80,24 @@ export class Enemy {
       a.speed = b.speed; a.sniff = b.anim.sniff; a.armsUp = b.anim.armsUp; a.alert = b.anim.alert; a.reach = b.anim.lockerReach; a.death = 0;
     }
     this.updateDistance();
+    this.readMotion(dt, a);
+    // close enough to grab: it rears off the floor and claws
+    a.lunge = b.state === 'chase' && !ph.busy ? 1 - THREE.MathUtils.smoothstep(this.distanceToPlayer, 2.4, 4.2) : 0;
     this.model.update(dt, a);
     ph.animate();
     this.melt.update(dt, this.position);
     this.trails.update(dt, this.position, b.yaw, b.speed, true);
     this.syncMesh();
+  }
+
+  /** How the body really moved since the last frame, in its own frame, so the planted feet stay put on the floor. */
+  readMotion(dt, a) {
+    const p = this.position, yaw = this.brain.yaw, L = this._last ??= { x: p.x, z: p.z, yaw };
+    const dx = p.x - L.x, dz = p.z - L.z, dyaw = Math.atan2(Math.sin(yaw - L.yaw), Math.cos(yaw - L.yaw));
+    L.x = p.x; L.z = p.z; L.yaw = yaw;
+    if (dt <= 0 || Math.hypot(dx, dz) > 1) { a.vx = a.vz = a.turn = 0; return; } // teleported
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    a.vx = (dx * c - dz * s) / dt; a.vz = (dx * s + dz * c) / dt; a.turn = dyaw / dt;
   }
 
   onPlayerDied() {
@@ -114,7 +127,7 @@ export class Enemy {
       this.brain.yaw += diff * Math.min(1, dt * 18);
     }
     const a = this._anim;
-    a.speed = 0; a.sniff = false; a.armsUp = 1; a.alert = 1; a.reach = false; a.death = 1;
+    a.speed = 0; a.sniff = false; a.armsUp = 1; a.alert = 1; a.reach = false; a.death = 1; a.lunge = 0; a.vx = a.vz = a.turn = 0;
     this.model.update(dt, a);
     this.phase?.animate();
     this.updateDistance();
