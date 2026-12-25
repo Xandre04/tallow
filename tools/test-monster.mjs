@@ -63,6 +63,24 @@ try {
     }, [speed, turn, alert]);
     check(skate < Math.max(0.1, speed * 0.1), `${name}: planted feet skate ${skate.toFixed(2)} m/s`);
   }
+  // hands rest on the floor instead of sinking into it
+  for (const [name, anim] of [['listening', { sniff: true, alert: 0.5 }], ['searching', { sniff: true, alert: 0.5, speed: 2 }], ['running', { speed: 4.1, alert: 1, armsUp: 1 }]]) {
+    const low = await ev((anim) => {
+      const g = window.__game; g.debug.monsterView(8, {}); g.debug.monsterViewStop();
+      const e = g.enemy, m = e.model, B = m.body, { skinIndex: I, skinWeight: W } = B.geometry.attributes, V = m.head.position.clone(); e.enabled = false;
+      const wrists = m.arms.map((a) => B.skeleton.bones.indexOf(a.wr)), hand = [];
+      for (let v = 0; v < I.count; v += 3) for (let j = 0; j < 4; j++) if (wrists.includes(I.getComponent(v, j)) && W.getComponent(v, j) > 0.5) hand.push(v);
+      let low = 9;
+      for (let i = 0; i < 480; i++) {
+        m.update(1 / 60, { speed: 0, sniff: false, armsUp: 0, alert: 0, reach: false, death: 0, ...anim });
+        if (i < 120 || i % 8) continue;
+        e.syncMesh(); m.root.updateMatrixWorld(true); B.skeleton.update();
+        for (const v of hand) low = Math.min(low, B.getVertexPosition(v, V).applyMatrix4(B.matrixWorld).y);
+      }
+      e.enabled = true; return low;
+    }, anim);
+    check(low > -0.03, `${name}: lowest fingertip ${low.toFixed(3)} m from the floor`);
+  }
   const fps = await ev(() => window.__game.debug.info().fps);
   console.log('fps (SwiftShader, not representative):', fps);
   await ev(() => window.__game.debug.enemyPhase(true));

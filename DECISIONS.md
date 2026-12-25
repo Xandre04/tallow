@@ -348,3 +348,5 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - The chase is on all fours: the hands really run on the floor. Within about 4 m it rears up and claws, one arm after the other. This is only animation: the kill distance is the same.
 - Its footstep sound now plays when a foot lands, so steps are heard a little more often than before (about 2.5 a second in a chase, was 2).
 - Mid-stride freezes were dropped while it walks (they looked like stutter); it still freezes when standing.
+- Listening, it leans on both hands: with the body that low, an arm left hanging is longer than the space under it and went 30 cm into the floor. Any arm that would still reach below the floor bends and lays its hand down.
+- Candle flames stand on the rim of their candle and always burn upward. They used to sit a little beyond it along the candle, which looked like floating once the body leaned forward. Their sprites also fade out before the square border.

@@ -178,6 +178,8 @@ function makeFlameMaterial() {
         float dist = -mv.z;
         vFade = exp(-dist * 0.05);
         gl_PointSize = clamp(aSize * f * (0.85 + 0.25 * uIntensity) * uScale / max(dist, 0.05), 0.0, 96.0);
+        mv.y += 0.22 * gl_PointSize * dist / uScale;   // the flame stands on its point, whichever way the candle leans
+        mv.z += 0.02;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -192,9 +194,10 @@ function makeFlameMaterial() {
         float body = exp(-pow(uv.x / w, 2.0) - pow((v + 0.1) / 0.75, 2.0));
         float halo = exp(-dot(uv, uv) * 2.2) * 0.22;
         vec3 col = vec3(1.0, 0.95, 0.75) * core * 1.6 + vec3(1.0, 0.45, 0.1) * body * 0.9 + vec3(0.9, 0.3, 0.05) * halo;
-        float a = (core + body + halo) * vFlick * uIntensity * vFade;
+        float edge = 1.0 - smoothstep(0.6, 1.0, length(uv));   // gone before the sprite's square border
+        float a = (core + body + halo) * edge * vFlick * uIntensity * vFade;
         if (a < 0.003) discard;
-        gl_FragColor = vec4(col * vFlick * uIntensity * vFade, 1.0);
+        gl_FragColor = vec4(col * edge * vFlick * uIntensity * vFade, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -227,6 +230,7 @@ const tr = (t, f, a) => Math.sin(t * f) * a + Math.sin(t * f * 1.7 + 1.3) * a * 
 // ------------------------------------------------------------------ the figure
 // too tall (~2.9 m upright, ~2.7 m stooped), arms that hang past the knees, a long neck (blender/tallow_man.py matches)
 const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.74, FORE = 0.74;
+const HAND_LEN = 0.41, WRIST_Y = 0.125; // hand length, and wrist height with the hand laid on the floor
 const LEG_MAX = (THIGH + SHIN) * 0.985;
 const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.36, SH_X = 0.235, HIP_X = 0.1, JAW_Y = 0.114;
 
@@ -242,7 +246,7 @@ export class TallowModel {
     this.leanS = new Spring(1.1, 0.45); this.rollS = new Spring(3.2, 0.5); this.leadS = new Spring(1.8, 0.6);
     this.armS = [new Spring(1.25, 0.4), new Spring(1.1, 0.4)]; this.foreS = [new Spring(1.5, 0.35), new Spring(1.35, 0.35)];
     this._motion = { vx: 0, vz: 0, turn: 0 }; this._gaitPose = { run: 0, crouch: 0, hands: 0 }; this._limb = { a: 0, b: 0, k: 0 };
-    this._v = new THREE.Vector3(); this._hipsInv = new THREE.Matrix4(); this._chestInv = new THREE.Matrix4();
+    this._v = new THREE.Vector3(); this._hipsInv = new THREE.Matrix4(); this._chestInv = new THREE.Matrix4(); this._chestM = new THREE.Matrix4();
     this.moveBlend = 0; this.armBlend = 0; this.sniffBlend = 0; this.alertBlend = 0; this.deathBlend = 0; this.reachBlend = 0;
     this.deathPose = { thigh: -1.05, knee: 1.95, hipY: 0.7, chest: 1.25, neck: 1.6, head: -2.5, tilt: 0.42, shX: -2.2, shZ: 0.12, elbow: -1.0, wrist: -0.5 };
     this.runBlend = 0; this.breathT = 0; this.jawT = 0;
@@ -261,6 +265,15 @@ export class TallowModel {
   }
 
   /** The sculpted body: its geometry is already in bind pose and weighted, only the bone order has to be mapped. */
+  /** The middle of a candle's rim, from the wax around its flame marker (the marker floats a little beyond it). */
+  candleTip(geo, flame, out) {
+    const P = geo.attributes.position; let best = Infinity, n = 0;
+    for (let i = 0; i < P.count; i++) best = Math.min(best, _v.fromBufferAttribute(P, i).distanceToSquared(flame));
+    const r = (Math.sqrt(best) + 0.012) ** 2; out.set(0, 0, 0);
+    for (let i = 0; i < P.count; i++) if (_v.fromBufferAttribute(P, i).distanceToSquared(flame) <= r) { out.add(_v); n++; }
+    return out.divideScalar(n);
+  }
+
   buildSculpt(A) {
     const table = this.boneTable(), names = Object.keys(table), map = A.bones.map((n) => names.indexOf(n));
     const geo = A.geometry.clone(), si = geo.attributes.skinIndex, n = si.count, out = new Uint16Array(n * 4);
@@ -270,7 +283,7 @@ export class TallowModel {
     const R = this.rng, at = new THREE.Vector3();
     const flames = (bone) => {
       const p = [], ph = [], sz = [];
-      for (const v of A.flames[bone] || []) { at.copy(v).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
+      for (const v of A.flames[bone] || []) { this.candleTip(geo, v, at).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
       return p.length ? this.makeFlames(p, ph, sz, table[bone], bone === 'chest' ? 'flames' : 'flames-' + bone) : null;
     };
     this.flames = flames('chest'); this.headFlames = flames('head');
@@ -529,6 +542,27 @@ export class TallowModel {
     this.finishSkin();
   }
 
+  /** An arm hanging lower than the floor: bend the elbow and lay the hand down instead of letting it sink in. */
+  keepHandUp(am, upper, fore) {
+    const v = this._v, out = this._limb, reach = HAND_LEN * am.sh.scale.y * am.el.scale.y;
+    for (let pass = 0; pass < 2; pass++) {
+      am.sh.updateMatrix(); am.el.updateMatrix();
+      v.copy(am.wr.position).applyMatrix4(am.el.matrix).applyMatrix4(am.sh.matrix).applyMatrix4(this._chestM);
+      if (v.y > reach) return;
+      const lift = WRIST_Y - v.y;
+      if (lift > 0.002) {
+        v.y += lift; v.applyMatrix4(this._chestInv).sub(am.sh.position);
+        solveLimb(v.x, v.y, v.z, upper, fore, -1, out);
+        am.sh.rotation.x = out.a; am.sh.rotation.z = out.b; am.el.rotation.x = out.k;
+      }
+      // tip the fingers forward just enough to clear the floor
+      const arm = this.chest.rotation.x + am.sh.rotation.x + am.el.rotation.x;
+      const most = -Math.acos(THREE.MathUtils.clamp(Math.max(v.y, lift > 0 ? WRIST_Y : v.y) / reach, 0, 1));
+      am.wr.rotation.x = Math.min(am.wr.rotation.x, Math.max(-1.6, most - arm));
+      if (lift <= 0.002) return;
+    }
+  }
+
   setPixelScale(heightPx, fovDeg) {
     // point size in px for a 1 m sprite at 1 m distance
     this.flameMat.uniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
@@ -542,7 +576,7 @@ export class TallowModel {
    * arms swinging late and limp, head held still like a heron's. In a chase it drops onto its long arms and
    * scrambles on all fours, face up; close enough to grab, it rears off the floor and claws with one arm after the
    * other. Standing it breathes, shifts its weight, twitches, and steps round when it turns. Listening, it sinks
-   * down onto one hand and cocks its head far over, then snaps it to the other side.
+   * down onto its hands and cocks its head far over, then snaps it to the other side.
    */
   update(dt, a) {
     this.time += dt;
@@ -566,7 +600,7 @@ export class TallowModel {
     const turn = clamp(a.turn || 0, -6, 6);
     this.turnBlend += (turn - this.turnBlend) * kf(7, dt);
     const tn = this.turnBlend;
-    const crawl = run * (1 - lu), prop = sn * still * (1 - re);            // hands carrying it: both, or one while listening
+    const crawl = run * (1 - lu), prop = sn * still * (1 - re);            // hands on the floor: running on them, or leaning while it listens
     const g = this.gait, mo = this._motion, gp = this._gaitPose;
     mo.vx = a.vx ?? 0; mo.vz = a.vz ?? speed; mo.turn = turn;
     gp.run = run; gp.crouch = Math.max(sn, rear); gp.hands = Math.max(crawl, prop);
@@ -633,7 +667,7 @@ export class TallowModel {
     const v = this._v, out = this._limb;
     this.hips.updateMatrix(); this.chest.updateMatrix();
     this._hipsInv.copy(this.hips.matrix).invert();
-    this._chestInv.multiplyMatrices(this.hips.matrix, this.chest.matrix).invert();
+    this._chestM.multiplyMatrices(this.hips.matrix, this.chest.matrix); this._chestInv.copy(this._chestM).invert();
     this.legs.forEach((leg, i) => {
       const f = g.feet[i];
       // the foot is one piece with the shin: raise the ankle so that neither toe nor heel sinks into the floor
@@ -684,18 +718,20 @@ export class TallowModel {
       let shz = s * (0.07 + 0.5 * rear + 0.05 * run + 0.04 * sn + 0.12 * lu * hit + C.sh[i]) - (this.chest.rotation.z + this.hips.rotation.z) * 0.7 * (1 - rear);
       let elx = Math.min(-0.04, -0.13 - Math.max(-0.1, late - hang) * 0.8 - 0.35 * rear - 0.45 * re - 0.35 * tug - 0.3 * lu - 0.5 * lu * hit + C.el[i]);
       let wrx = -0.12 - 0.35 * rear - 0.4 * lu * hit + 0.05 * Math.sin(t * 2.3 + s) + (late - hang) * 0.8 + C.wr[i];
-      // a hand on the floor: both in the chase, the left one while it listens
-      const w = sm(clamp(Math.max(crawl, i === 0 ? prop : 0), 0, 1)) * (1 - D);
+      // hands on the floor: running in the chase, one ahead of the other while it listens
+      const w = sm(clamp(Math.max(crawl, prop), 0, 1)) * (1 - D);
+      const upper = UPPER * am.sh.scale.y, fore = FORE * am.sh.scale.y * am.el.scale.y; // longer in the second form
       if (w > 0.001) {
         const h = g.hands[i], air = h.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, h.u));
-        v.set(h.x, h.y + 0.19, h.z).applyMatrix4(this._chestInv).sub(am.sh.position);
-        solveLimb(v.x, v.y, v.z, UPPER, FORE, -1, out);
+        v.set(h.x, h.y + WRIST_Y, h.z).applyMatrix4(this._chestInv).sub(am.sh.position);
+        solveLimb(v.x, v.y, v.z, upper, fore, -1, out);
         const flat = clamp(-1.08 + 0.7 * air - this.chest.rotation.x - out.a - out.k, -1.5, 0.7);
         const near = shx + Math.atan2(Math.sin(out.a - shx), Math.cos(out.a - shx));
         shx = lerp(shx, near, w); shz = lerp(shz, out.b, w); elx = lerp(elx, out.k, w); wrx = lerp(wrx, flat, w);
       }
       am.sh.rotation.x = shx; am.sh.rotation.z = shz; am.el.rotation.x = elx; am.wr.rotation.x = wrx;
       am.wr.rotation.z = -s * 0.15 * rear;
+      if (D < 0.5) this.keepHandUp(am, upper, fore);
     });
 
     // death: it has crawled over the fallen player: deep crouch, torso thrown forward, the long neck hanging down

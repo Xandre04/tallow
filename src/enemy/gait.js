@@ -56,7 +56,7 @@ export class Gait {
       const other = pair[l.side > 0 ? 1 : 0];
       // where this limb rests under the body, and where it should land to carry it through the stance
       const nx = l.side * (l.hand ? lerp(0.27, 0.36, run) : lerp(0.15 + 0.07 * crouch, 0.2, run));
-      const nz = l.hand ? lerp(1.0, 0.98, run) : lerp(l.side > 0 ? 0.1 : -0.08, 0.06, Math.max(run, this.moving ? 1 : 0));
+      const nz = l.hand ? lerp(l.side > 0 ? 1.0 : 0.72, 0.98, run) : lerp(l.side > 0 ? 0.1 : -0.08, 0.06, Math.max(run, this.moving ? 1 : 0));
       const reach = l.hand ? 0.55 : 0.62;
       const tx = nx + clamp(m.vx * stance / 2, -0.25, 0.25), tz = nz + clamp(m.vz * stance / 2, -reach, reach);
       if (!l.ready || (l.hand && p.hands < 0.02)) { l.x = nx; l.z = nz; l.y = 0; l.u = -1; l.ready = true; continue; }
