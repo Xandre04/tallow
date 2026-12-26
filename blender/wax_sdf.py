@@ -150,6 +150,6 @@ class Grid:
         from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
         e = np.vstack([f[:, :2], f[:, 1:]]); n = len(v)
         _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
-        cnt = np.bincount(lab); keep = cnt[lab] > 250
+        cnt = np.bincount(lab); keep = cnt[lab] > 60
         idx = np.cumsum(keep) - 1; f = idx[f[keep[f].all(1)]]
         v = (v[keep] * g.res + g.lo).astype(np.float32); return v, outward(v, f)

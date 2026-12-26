@@ -172,7 +172,7 @@ function makeMaterial(maps = null) {
           reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
           float tallowBeam = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.03, max(diffuseColor.r, diffuseColor.g));
-          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.86, 0.62), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 5.5, tallowWax)) * tallowBeam * tallowBeam);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.83, 0.56), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 5.5, tallowWax)) * tallowBeam * tallowBeam);
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
@@ -188,7 +188,7 @@ function makeMaterial(maps = null) {
         float tallowUp = 0.55 + 0.45 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * uCandleK * vCrown * tallowUp;
         // the ember inside it, seen in the open belly, the throat, behind the sealed eye and between the ribs
-        totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber;
+        totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber * vec3(1.0, 0.72 + 0.5 * tallowEmber, 0.4 + 0.8 * tallowEmber);      // deep red at the edge, yellow at the heart
         #ifdef USE_ROUGHNESSMAP
           totalEmissiveRadiance += vec3(0.95, 1.0, 0.82) * uEyeK * max(0.0, texelRoughness.r * 2.0 - 1.0);   // the eye without a lid catches any light there is
         #endif`);
@@ -211,7 +211,7 @@ function makeFlameMaterial() {
         float dist = -mv.z;
         vFade = exp(-dist * 0.05);
         gl_PointSize = clamp(aSize * f * (0.85 + 0.25 * uIntensity) * uScale / max(dist, 0.05), 0.0, 96.0);
-        mv.y += 0.17 * gl_PointSize * dist / uScale;   // the flame stands on the end of its wick, whichever way the candle leans
+        mv.y += 0.29 * gl_PointSize * dist / uScale;   // the flame stands on the end of its wick, whichever way the candle leans
         mv.z += 0.02;
         gl_Position = projectionMatrix * mv;
       }`,
