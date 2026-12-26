@@ -169,16 +169,16 @@ function makeMaterial(maps = null) {
         #ifdef USE_ROUGHNESSMAP
           // soot and the bottom of the throat swallow light: no grey sheen on black
           float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
-          reflectedLight.directSpecular *= tallowSheen; reflectedLight.indirectSpecular *= tallowSheen;
+          reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + 5.0 * tallowWax * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
-          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.94, 0.82), tallowWax) / sqrt(1.0 + 40.0 * tallowWax * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.94, 0.82), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 4.0 : mix(24.0, 95.0, tallowWax)) * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
         #ifdef USE_ROUGHNESSMAP
           float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine (upper half) or thinness (lower), G roughness, B ember
-          float tallowLit = 0.35 + diffuseColor.r * 2.0;             // soot does not glow at the edges
+          float tallowLit = min(0.04 + diffuseColor.r * 3.2, 1.3);             // soot does not glow at the edges
         #else
           float tallowEmber = vEmber, tallowLit = 0.6 + 0.4 * vColor.r * 2.0;
         #endif
@@ -699,7 +699,7 @@ export class TallowModel {
       // hangs from the ankle in the air and comes down heel first
       const air = f.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, f.u)), sm3 = THREE.MathUtils.smoothstep;
       const back = f.z - this.hips.position.z, tip = 0.85 * sm3(-back, 0.12, 0.62) * (0.6 + 0.4 * mv) - 0.2 * sm3(back, 0.38, 0.66) + 0.45 * air * (1 - 0.5 * sm3(f.u, 0.5, 1));
-      const ball = tip > 0 ? 0.14 + 0.08 * sm3(tip, 0, 0.4) : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
+      const ball = tip > 0 ? 0.14 + 0.08 * sm3(tip, 0.25, 0.6) : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
       v.set(f.x, f.y + ANKLE * ct + ball * st, f.z + ball * (1 - ct) + ANKLE * st).applyMatrix4(this._hipsInv).sub(leg.th.position);
       solveLimb(v.x, v.y, v.z, THIGH, CALF, 1, out);
       leg.th.rotation.set(out.a, 0, out.b); leg.kn.rotation.x = out.k;
