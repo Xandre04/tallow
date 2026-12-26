@@ -55,7 +55,7 @@ try {
         const y = e.brain.yaw += turn * dt; e.position.x += Math.sin(y) * speed * dt; e.position.z += Math.cos(y) * speed * dt;
         const a = { speed, sniff: false, armsUp: alert, alert, reach: false, death: 0 };
         e.readMotion(dt, a); m.update(dt, a); e.syncMesh(); m.root.updateMatrixWorld(true);
-        const f = m.legs.map((l) => l.ft.localToWorld(V.clone().set(0, -0.045, 0.09)));
+        const f = m.legs.map((l) => l.ft.localToWorld(V.clone().set(0, -0.06, 0.12)));
         if (i > 120) m.gait.feet.forEach((q, k) => { if (q.u < 0) { sum += Math.hypot(f[k].x - prev[k].x, f[k].z - prev[k].z) / dt; n++; } });
         prev = f;
       }

@@ -169,9 +169,10 @@ function makeMaterial(maps = null) {
         #ifdef USE_ROUGHNESSMAP
           // soot and the bottom of the throat swallow light: no grey sheen on black
           float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
-          reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + 5.0 * tallowWax * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
+          reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
-          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.94, 0.82), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 4.0 : mix(24.0, 95.0, tallowWax)) * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
+          float tallowBeam = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.03, max(diffuseColor.r, diffuseColor.g));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.86, 0.62), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 5.5, tallowWax)) * tallowBeam * tallowBeam);
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
@@ -703,7 +704,7 @@ export class TallowModel {
       v.set(f.x, f.y + ANKLE * ct + ball * st, f.z + ball * (1 - ct) + ANKLE * st).applyMatrix4(this._hipsInv).sub(leg.th.position);
       solveLimb(v.x, v.y, v.z, THIGH, CALF, 1, out);
       leg.th.rotation.set(out.a, 0, out.b); leg.kn.rotation.x = out.k;
-      leg.ft.rotation.x = clamp(tip - out.a - out.k, -1.35, 0.9); leg.ft.rotation.z = -out.b - this.hips.rotation.z;
+      leg.ft.rotation.x = clamp(tip - out.a - out.k, lerp(-1.35, -0.3, sm3(air, 0.1, 0.7)), 0.9); leg.ft.rotation.z = -out.b - this.hips.rotation.z; leg.ft.rotation.y = 0; leg.ft.rotateY(f.t);
     });
 
     // head: the neck juts forward like a vulture's; the head is cocked back up so the face looks ahead, turns into
@@ -799,7 +800,7 @@ export class TallowModel {
     fu.uIntensity.value = 0.85 + 0.35 * al + 0.7 * D;
     const mu = this.material.userData.uniforms;
     mu.uCandleK.value = (0.3 + 0.2 * al + 1.6 * D) * (0.9 + 0.07 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 23.9));
-    mu.uEyeK.value = 0.22 + 0.4 * al + 0.3 * D;
+    mu.uEyeK.value = 0.2 + 0.2 * al + 0.3 * D;
     mu.uRimK.value = 0.3 + 0.2 * al + 0.5 * D;
     mu.uEmberK.value = (this.material.map ? 1.9 : 1) * (0.55 + 0.45 * al + 0.8 * D + 0.25 * breath) * (0.82 + 0.1 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 17.1 + 1.3));
   }

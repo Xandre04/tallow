@@ -9,7 +9,7 @@ const TAU = Math.PI * 2;
 /** Offsets in the cycle: feet alternate; each hand lands just before the opposite foot. */
 const FEET = [0, 0.53], HANDS = [0.43, 0.94];
 
-const limb = (side, offset, hand) => ({ side, offset, hand, x: 0, y: 0, z: 0, x0: 0, z0: 0, u: -1, h: 0, ready: false });
+const limb = (side, offset, hand) => ({ side, offset, hand, x: 0, y: 0, z: 0, x0: 0, z0: 0, u: -1, h: 0, t: 0, t0: 0, ready: false });
 
 /** Hermite curve from p0 to p1 with end slopes m0, m1. */
 function hermite(p0, m0, p1, m1, u) {
@@ -55,21 +55,22 @@ export class Gait {
     for (const l of pair) {
       const other = pair[l.side > 0 ? 1 : 0];
       // where this limb rests under the body, and where it should land to carry it through the stance
-      const nx = l.side * (l.hand ? lerp(0.27, 0.36, run) : lerp(0.15 + 0.07 * crouch, 0.2, run));
+      const nx = l.side * (l.hand ? lerp(0.27, 0.40, run) : lerp(0.15 + 0.07 * crouch, 0.2, run));
       const nz = l.hand ? lerp(l.side > 0 ? 1.0 : 0.72, 0.98, run) : lerp(l.side > 0 ? 0.1 : -0.08, 0.06, Math.max(run, this.moving ? 1 : 0));
       const reach = l.hand ? 0.55 : 0.62;
       const tx = nx + clamp(m.vx * stance / 2, -0.25, 0.25), tz = nz + clamp(m.vz * stance / 2, -reach, reach);
-      if (!l.ready || (l.hand && p.hands < 0.02)) { l.x = nx; l.z = nz; l.y = 0; l.u = -1; l.ready = true; continue; }
+      if (!l.ready || (l.hand && p.hands < 0.02)) { l.x = nx; l.z = nz; l.y = 0; l.u = -1; l.t = 0; l.ready = true; continue; }
 
       if (l.u < 0) {
         // planted: the floor slides back under the body
         const x = l.x - m.vx * dt, z = l.z - m.vz * dt;
         l.x = x * cos + z * sin; l.z = -x * sin + z * cos;
+        l.t = clamp(l.t - m.turn * dt, -0.7, 0.7);          // it keeps pointing where it was put down while the body turns above it
         const c = (this.cycle + l.offset) % 1;
         const off = Math.hypot(l.x - nx, l.z - nz);
         const due = this.moving && c >= duty && c < duty + (1 - duty) * 0.6;
         const correct = !this.moving && other.u < 0 && off > 0.17;
-        if (due || correct || off > 0.95) { l.u = 0; l.x0 = l.x; l.z0 = l.z; }
+        if (due || correct || off > 0.95) { l.u = 0; l.x0 = l.x; l.z0 = l.z; l.t0 = l.t; }
       }
       if (l.u >= 0) {
         const swingRate = Math.max(rate / (1 - duty), this.moving ? 0 : 2.6);
@@ -78,6 +79,7 @@ export class Gait {
         // leaves and meets the floor at the floor's own speed
         l.x = hermite(l.x0, -m.vx * T * 0.6, tx, -m.vx * T * 0.6, u);
         l.z = hermite(l.z0, -m.vz * T * 0.6, tz, -m.vz * T * 0.6, u);
+        l.t = lerp(l.t0, clamp(m.turn * stance / 2, -0.4, 0.4), u * u * (3 - 2 * u));
         // the left foot is picked up high and placed; the right one drags
         const high = l.hand ? lerp(0.12, 0.3, run) : this.moving ? lerp(l.side > 0 ? 0.24 : 0.09, 0.42, run) : 0.09;
         l.y = high * Math.sin(Math.PI * Math.pow(u, 0.8));

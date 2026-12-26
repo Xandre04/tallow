@@ -67,6 +67,7 @@ def head():
     for s in (1, -1):
         S.path([(0.012 * s, 0.181, 0.087), (0.04 * s, 0.189, 0.080), (0.068 * s, 0.174, 0.05)], [0.0075, 0.0095, 0.007], k=0.024)      # brow bone
         S.path([(0.028 * s, 0.123, 0.077), (0.052 * s, 0.13, 0.064), (0.069 * s, 0.138, 0.032), (0.073 * s, 0.142, -0.01)], [0.008, 0.0105, 0.0065, 0.005], k=0.022)  # cheekbone to ear
+        S.ell((0.063 * s, 0.180, 0.056), (0.012, 0.015, 0.014), k=0.022)
         S.ell((0.072 * s, 0.185, 0.03), (0.016, 0.03, 0.028), k=0.02, op='cut')      # sunken temples
         S.ell((0.079 * s, 0.135, -0.03), (0.009, 0.03, 0.017), rot=(0.2, 0.3 * s, 0), k=0.006)     # what is left of the ears
         S.ell((0.086 * s, 0.138, -0.022), (0.006, 0.014, 0.008), k=0.006, op='cut')
@@ -92,21 +93,21 @@ def head():
     S.ball(EYE + BALL, EYE_R, k=0.0015, mat='eye')
     S.path(ring(1.36, 0.0062, 0.0015), 0.0062, k=0.011)
     S.path(ring(1.10, 0.0030), 0.0030, k=0.0035, mat='lid')
-    S.path([EYE + (look * np.cos(1.0) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(1.0)) * (EYE_R + 0.0012) for f in np.linspace(3.0, 6.5, 9)], [0.0012, 0.0018, 0.0027, 0.0022, 0.0033, 0.0026, 0.0030, 0.0018, 0.0012], k=0.003, mat='lid')      # raw and wet where the lower lid hangs open
+    S.path([EYE + BALL + (look * np.cos(q) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(q)) * (EYE_R + 0.0010) for f, q in zip(np.linspace(0, 6.283, 15), 0.94 + 0.07 * np.sin(np.arange(15) * 2.3))], 0.0025 + 0.0009 * np.sin(np.arange(15) * 1.9), k=0.0025, mat='lid')      # raw and wet all round, where the lids tore
     lid = lambda f, a, h: EYE + (look * np.cos(a) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(a)) * (EYE_R + h)      # the upper lid has slid down over the top of it
     S.path([lid(f, a, 0.0022) for f, a in ((-0.15, 1.20), (0.35, 0.98), (0.85, 0.80), (1.4, 0.68), (1.95, 0.66), (2.5, 0.84), (3.0, 1.12))], [0.0024, 0.0040, 0.0050, 0.0056, 0.0056, 0.0044, 0.0024], k=0.0045)
     S.path([lid(f, 1.02, 0.0036) for f in np.linspace(0.3, 2.7, 7)], 0.0056, k=0.008); S.path([lid(f, 1.32, 0.0045) for f in np.linspace(0.1, 2.9, 7)], 0.0060, k=0.010)
     S.path([lid(2.62, 0.86, 0.002), lid(2.95, 0.78, 0.0026), lid(3.5, 0.84, 0.0022), lid(3.95, 1.10, 0.0024)], [0.0026, 0.0014, 0.0012, 0.0024], k=0.004)      # one string of it across the corner
     for i, (y, z, w_) in enumerate(((0.1305, 0.0885, 0.0030), (0.1225, 0.0865, 0.0024))):
         S.path([(0.014, y + 0.008, z + 0.001), (0.024, y + 0.001, z + 0.001), (0.036, y - 0.001, z - 0.002), (0.054, y + 0.010, z - 0.019)], [w_ * 0.6, w_, w_, w_ * 0.5], k=0.009)
-    S.ell((-0.034, 0.152, 0.060), (0.026, 0.026, 0.018), k=0.008)
+    S.ell((-0.034, 0.152, 0.063), (0.026, 0.026, 0.018), k=0.008)
     # the other eye: the brow has run down over it and set; a slit is left, and something is lit behind it
     S.ell((-0.036, 0.166, 0.0795), (0.024, 0.017, 0.0135), rot=(0.25, -0.2, 0.25), k=0.012)
     for x, l, r in ((-0.021, 0.052, 0.0036), (-0.030, 0.075, 0.0046), (-0.040, 0.055, 0.0052), (-0.049, 0.09, 0.0046), (-0.058, 0.06, 0.004)):
         z0 = 0.093 - (abs(x) - 0.02) * 0.55
         S.path([(x, 0.172, z0 - 0.002), (x + 0.001, 0.172 - l * 0.5, z0 + 0.0015), (x - 0.001, 0.172 - l, z0 - 0.006)], [r * 0.8, r * 0.8, r * 1.3], k=0.007)
     S.path([(-0.024, 0.1445, 0.0905), (-0.034, 0.1425, 0.088), (-0.046, 0.147, 0.080)], [0.0022, 0.0036, 0.0018], k=0.006, op='cut')
-    GLOW.append((S.o + V(-0.034, 0.1435, 0.080), 0.0135, 0.44))
+    GLOW.append((S.o + V(-0.034, 0.1435, 0.080), 0.0145, 0.34))
     # --- old skin: forehead furrows, frown, folds from the nose, crow's feet
     for y, x0, x1, dp in ((0.2055, -0.047, 0.03, 0.8), (0.2165, -0.03, 0.052, 0.9), (0.2275, -0.05, 0.036, 0.7)):
         xs = np.linspace(x0, x1, 7); ph = U(0, 6); P = [on_front(x, y + 0.0022 * np.sin(x * 95 + ph) - 0.9 * x * x, 0.0012) for x in xs]
@@ -125,7 +126,7 @@ def head():
         S.path([(rr * np.cos(f), y + 0.5 * rr * np.sin(f), z - 0.55 * rr * np.sin(f) - 0.003) for f in np.linspace(0, 2 * np.pi, 11)], 0.0022 + 0.0016 * np.sin(np.arange(11) * 2.1 + y * 400), k=0.020, mat='throat')
     for s in (1, -1): S.path([(0.0215 * s, -0.008, 0.032), (0.0225 * s, 0.022, 0.031), (0.015 * s, 0.045, 0.027), (0, 0.053, 0.025)], [0.0062, 0.0048, 0.0052, 0.0050], k=0.014, mat='throat')      # the arch
     S.path([(0, 0.054, 0.0255), (0.0008, 0.042, 0.027), (0.0012, 0.032, 0.0285)], [0.0042, 0.0034, 0.0048], k=0.004, mat='throat')                                                     # and what hangs from it
-    for x, z0, y1, x1 in ((-0.012, 0.045, -0.034, -0.015), (0.008, 0.038, -0.034, 0.012), (0.017, 0.052, -0.030, 0.0215)):                                          # threads of spit and tallow
+    for x, z0, y1, x1 in ((0.017, 0.052, -0.030, 0.0215),):                                          # threads of spit and tallow
         S.path([(x, 0.066, z0), ((x + x1) / 2, (0.066 + y1) / 2, z0 - 0.002), (x1, y1, z0 - 0.004)], [0.0024, 0.0009, 0.002], k=0.003, bone='cheek', mat='throat')
     # cheeks: skin sucked in between cheekbone and jaw, already torn into strings at the front
     for s in (1, -1):
@@ -174,11 +175,11 @@ def head():
     # --- candles in the scalp, tall ones at the back, and the wax that ran from them: forelocks, long wet hair behind
     S.bone = 'head'
     for (x, y, z, dx, dz, L, r, fl) in ((0.018, 0.305, 0.004, 0.10, 0.06, 0.036, 0.0215, 1), (-0.043, 0.29, 0.0, -0.34, 0.02, 0.10, 0.0145, 1), (0.054, 0.28, -0.012, 0.46, 0.0, 0.058, 0.0165, 1),
-                                       (-0.012, 0.304, -0.05, -0.10, -0.12, 0.15, 0.021, 1), (0.034, 0.292, -0.07, 0.30, -0.35, 0.105, 0.0150, 1), (-0.062, 0.25, -0.05, -0.75, -0.15, 0.040, 0.0170, 1),
-                                       (0.07, 0.235, -0.055, 0.85, -0.15, 0.012, 0.0125, 0), (-0.028, 0.27, -0.095, -0.2, -0.75, 0.085, 0.0105, 1)):
+                                       (-0.012, 0.304, -0.05, -0.10, -0.12, 0.15, 0.021, 1), (0.034, 0.292, -0.07, 0.30, -0.35, 0.105, 0.0150, 1), (-0.062, 0.25, -0.05, -0.75, -0.10, 0.062, 0.0170, 1),
+                                       (0.07, 0.235, -0.055, 0.60, -0.10, 0.026, 0.0140, 0), (-0.028, 0.27, -0.095, -0.2, -0.75, 0.085, 0.0105, 1)):
         d = V(dx, 1, dz); d /= np.linalg.norm(d); root = V(x, y, z)
         candle('head', root, root + d * L, r, wick=0.022, flame=bool(fl))
-    for i in range(34):                                             # hair of wax: starts in the crown, clings, then hangs
+    for i in range(40):                                             # hair of wax: starts in the crown, clings, then hangs
         a = U(0.55, 2 * np.pi - 0.55); c, s_ = np.cos(a), np.sin(a)                      # a = 0 is the face
         front = max(0.0, c)
         P = []; n = 5; low = (0.215 - U(0, 0.07) if 0.75 < abs((a + np.pi) % (2 * np.pi) - np.pi) < 1.75 else 0.10) - U(0.0, 0.21) * (1 - front) * (abs(c) > 0.2)
@@ -186,7 +187,7 @@ def head():
             t = j / (n - 1); y = 0.292 + (low - 0.292) * t
             yy = np.clip((y - 0.215) / 0.098, -1, 1); w = np.sqrt(max(0, 1 - yy * yy)) if y > 0.215 else 1.0
             w = max(w, 0.45); P.append((s_ * 0.0795 * w * (1.0 if y > 0.12 else 1.0 - (0.12 - y) * 0.9), y, -0.022 + c * 0.1 * w))
-        r = U(0.0035, 0.0075); S.path(P, [r * 0.7, r, r * 0.9, r * 0.75, r * 0.95], k=0.010); S.ball(P[-1], r * 1.2, k=0.005)
+        r = U(0.0035, 0.0075); S.path(P, [r * 0.7, r, r * 0.9, r * 0.75, r * 0.95], k=0.014); S.ell(P[-1], (r * 1.2, r * 1.7, r * 1.2), k=0.006)
     for (x, y0, l, r, dr) in ((0.013, 0.286, 0.066, 0.0052, 0.003), (0.030, 0.279, 0.05, 0.0042, 0.004), (-0.013, 0.288, 0.105, 0.0062, -0.004), (-0.028, 0.281, 0.078, 0.0050, -0.002), (-0.043, 0.272, 0.10, 0.0060, -0.004),
                               (0.05, 0.268, 0.088, 0.0052, 0.007), (0.003, 0.28, 0.03, 0.0036, 0.0), (0.0615, 0.20, 0.10, 0.0046, 0.0), (-0.058, 0.215, 0.12, 0.0056, 0.002), (0.045, 0.125, 0.06, 0.0036, -0.002), (-0.018, 0.105, 0.03, 0.003, 0.0)):
         face_run(x, y0, l, r, dr)
@@ -333,13 +334,13 @@ def hand(s, n):
     S.path([(0, 0.02, 0), (0, -0.03, 0)], [0.017, 0.018], k=0.014)
     S.ball((0.021, 0.004, -0.003), 0.0105, k=0.010); S.ball((-0.021, 0.004, -0.003), 0.0105, k=0.010)
     S.ell((0, -0.075, 0.004), (0.033, 0.058, 0.0105), k=0.014)
-    S.ell((0, -0.08, 0.019), (0.016, 0.03, 0.009), k=0.012, op='cut')                                # hollow palm
+    S.ell((0, -0.08, 0.019), (0.017, 0.032, 0.0075), k=0.022, op='cut')                                # hollow palm
     for f in range(4):
         x = (f - 1.5) * 0.0205 * s; ln = (0.92, 1.08, 1.12, 0.96)[f] if s > 0 else (0.96, 1.1, 1.05, 0.9)[f]
         kn = V(x * 1.32, -0.128 + abs(f - 1.4) * 0.006, -0.003)
         S.path([(x * 0.55, -0.01, -0.009), (x * 0.95, -0.075, -0.011), kn], [0.005, 0.0052, 0.0085], k=0.007)      # hand bones
         S.ball(kn + V(0, 0, -0.002), 0.0108, k=0.006)
-        th = (-0.27, -0.115, 0.085, 0.25)[f] * s; a = (0.03, 0.20, 0.05, 0.15)[f if s > 0 else 3 - f]; j = kn; r = 0.0078
+        th = (-0.34, -0.12, 0.085, 0.27)[f] * s; a = (0.11, 0.17, 0.05, 0.14)[f if s > 0 else 3 - f]; j = kn; r = 0.0078
         for L, bend in ((0.112, U(0.18, 0.30)), (0.088, U(0.22, 0.36)), (0.062, U(0.08, 0.2))):
             d = V(np.sin(th) * np.cos(a), -np.cos(a) * np.cos(th), np.sin(a)); e = j + d * L * ln
             S.path([j, j + d * L * ln * 0.3 + V(0, 0, -0.0016), j + d * L * ln * 0.68 + V(0, 0, -0.0006), e], [r, r * 0.84, r * 0.76, r * 0.9], k=0.005)
@@ -356,7 +357,7 @@ def hand(s, n):
         d = V(np.sin(th) * np.cos(a), -np.cos(a) * np.cos(th), np.sin(a)); e = j + d * L; S.path([j, j + d * L * 0.5, e], [r, r * 0.82, r * 0.92], k=0.006); S.ball(e, r * 1.12, k=0.005); j = e; a += bend; th *= 0.6
     d = V(np.sin(th) * np.cos(a), -np.cos(a) * np.cos(th), np.sin(a)); S.path([j - d * 0.004, j + d * 0.02, j + d * 0.036 + V(0, 0, 0.006)], [0.006, 0.0045, 0.0009], k=0.002, mat='nail')
     for i in range(4):
-        x = U(-0.02, 0.02); L = U(0.04, 0.12); S.path([(x, -0.06, -0.013), (x * 1.1, -0.06 - L * 0.5, -0.017), (x * 1.15, -0.06 - L, -0.018)], [0.0055, 0.0026, 0.0028], k=0.008); S.ball((x * 1.15, -0.06 - L, -0.018), 0.0042, k=0.003)
+        x = U(-0.02, 0.02); L = U(0.03, 0.055); S.path([(x, -0.06, -0.013), (x * 1.1, -0.06 - L * 0.5, -0.017), (x * 1.15, -0.06 - L, -0.018)], [0.0055, 0.0026, 0.0028], k=0.008); S.ball((x * 1.15, -0.06 - L, -0.018), 0.0042, k=0.003)
 
 def legs():
     for s, n in ((1, 'P'), (-1, 'N')):
@@ -369,16 +370,16 @@ def legs():
         S.path([(0.004 * s, -0.08, -0.03), (0.0, -0.35, -0.032), (0.014 * s, -0.72, -0.026)], [0.024, 0.023, 0.007], k=0.024)
         S.path([(0.012, -THIGH + 0.12, 0), (0.022, -THIGH + 0.014, -0.004)], [0.012, 0.02], k=0.024); S.path([(-0.012, -THIGH + 0.12, 0), (-0.022, -THIGH + 0.014, -0.004)], [0.012, 0.02], k=0.024)
         S.at(pos('shin_' + n), 'shin_' + n)
-        S.ell((0, 0.004, 0.036), (0.0195, 0.027, 0.012), k=0.018)                                    # kneecap
+        S.ell((0, 0.004, 0.036), (0.0195, 0.027, 0.012), k=0.018); S.ell((0, -0.004, -0.012), (0.036, 0.040, 0.030), k=0.03)                                    # kneecap, and the joint filled in behind it
         S.path([(0, 0.01, -0.004), (0, -0.05, 0.0), (0, -0.4, 0.0), (0, -SHIN + 0.05, -0.006)], [0.03, 0.027, 0.0165, 0.017], k=0.018)
         S.path([(0, -0.045, 0.03), (0.002 * s, -0.25, 0.021), (0.002 * s, -SHIN + 0.09, 0.012)], [0.011, 0.0085, 0.008], k=0.009)      # shin bone, right under the skin
         S.path([(0.012 * s, -0.03, -0.024), (0.010 * s, -0.17, -0.034), (0.002, -0.36, -0.022), (0, -SHIN + 0.07, -0.03)], [0.012, 0.022, 0.008, 0.006], k=0.014)
         S.path([(-0.012 * s, -0.03, -0.022), (-0.013 * s, -0.2, -0.026), (0, -0.4, -0.018)], [0.011, 0.018, 0.006], k=0.014)
-        S.path([(0.004 * s, -0.42, -0.02), (0.002, -SHIN + 0.11, -0.026), (0, -SHIN + 0.045, -0.042)], [0.006, 0.0065, 0.010], k=0.010)      # heel cord
+        S.path([(0.004 * s, -0.42, -0.02), (0.002, -SHIN + 0.11, -0.026), (0, -SHIN + 0.045, -0.042)], [0.006, 0.0080, 0.0135], k=0.013)      # heel cord
         for q in (1, -1): S.ball((0.0215 * q, -SHIN + ANKLE + 0.012 + 0.004 * q * s, -0.004), 0.0135, k=0.014)                # ankles
         S.bone = 'foot_' + n                                                                                             # everything below turns on the ankle and stands flat
         S.ball((0, -SHIN + ANKLE, -0.002), 0.024, k=0.014)
-        S.path([(0, -SHIN + 0.05, -0.014), (0, -SHIN + 0.022, -0.031)], [0.020, 0.0190], k=0.022)         # heel
+        S.path([(0, -SHIN + 0.05, -0.014), (0, -SHIN + 0.022, -0.031)], [0.020, 0.0172], k=0.024)         # heel
         S.path([(0, -SHIN + 0.058, 0.004), (0.003 * s, -SHIN + 0.044, 0.055), (0.004 * s, -SHIN + 0.022, 0.12)], [0.024, 0.0205, 0.015], k=0.02)      # high bony instep
         S.path([(-0.012 * s, -SHIN + 0.02, 0.0), (-0.016 * s, -SHIN + 0.026, 0.06), (-0.018 * s, -SHIN + 0.016, 0.13)], [0.014, 0.0095, 0.013], k=0.018)
         S.path([(0.014 * s, -SHIN + 0.016, -0.01), (0.021 * s, -SHIN + 0.013, 0.06), (0.024 * s, -SHIN + 0.013, 0.12)], [0.014, 0.0115, 0.0105], k=0.018)
@@ -585,8 +586,8 @@ def paint(g, P, only=None):
     c = mix(c, lin((0.37, 0.36, 0.30)), sm(0.1, 0.8, N(0.06, 13)) * 0.7)                            # dead grey
     c = mix(c, lin((0.46, 0.25, 0.20)), sm(0.3, 0.9, N(0.045, 14)) * 0.45)                        # bruises
     v1 = np.abs(N(0.028, 15, 1.6) + 0.45 * N(0.012, 16)); c = mix(c, lin((0.30, 0.15, 0.17)), (1 - sm(0.0, 0.06, v1)) * 0.4 * sm(0.1, 0.7, N(0.09, 38)))      # veins under the skin
-    c = mix(c, lin((0.24, 0.17, 0.10)), sm(0.25, 0.75, N(0.011, 17, 9.0) + 0.25 * N(0.05, 18)) * 0.42)      # grime that ran down
-    c = mix(c, lin((0.90, 0.76, 0.50)), thin * 0.65); c = c * (0.74 + 0.26 * thin)[:, None]
+    c = mix(c, lin((0.24, 0.17, 0.10)), sm(0.25, 0.75, N(0.011, 17, 9.0) + 0.25 * N(0.05, 18)) * 0.58)      # grime that ran down
+    c = mix(c, lin((0.90, 0.76, 0.50)), thin * 0.65); c = c * (1.0 + 0.3 * thin)[:, None]
     rough = 0.66 + 0.16 * N(0.03, 19) + 0.10 * N(0.008, 20) - 0.20 * sm(0.15, 0.8, N(0.045, 25, 3.0))      # dull, with greasier runs
     glow = np.zeros(len(P), dtype=np.float32); shine = np.zeros(len(P), dtype=np.float32)
     for (p, r, s) in FLESH: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.52, 0.34, 0.27)), sm(1, 0.3, d / r) * s)
@@ -605,7 +606,7 @@ def paint(g, P, only=None):
     grime = sm(0.95, 0.35, P[:, 1]) * 0.42 + sm(1.05, 0.5, P[:, 1]) * sm(0.13, 0.19, np.abs(P[:, 0])) * 0.45                    # burnt black toward the hands and feet
     c = mix(c, lin((0.13, 0.095, 0.07)), np.clip(grime * (1.35 + 0.5 * N(0.05, 23, 1.8)), 0, 0.9))
     c = mix(c, lin((0.17, 0.125, 0.085)), sm(0.1, 0.8, N(0.07, 24, 1.6)) * 0.55)                       # smoke
-    c = c * (0.10 + 0.90 * np.clip(ao, 0, 1) ** 1.7)[:, None]; c = mix(c, c * lin((0.80, 0.56, 0.42)), 1 - np.clip(ao, 0, 1))
+    c = c * (0.10 + 0.90 * np.clip(ao, 0, 1) ** 2.0)[:, None]; c = mix(c, c * lin((0.80, 0.56, 0.42)), 1 - np.clip(ao, 0, 1))
     c = c * (0.86 + 0.3 * sm(0.75, 0.2, ridge))[:, None]
     for (p, r, s) in GLOW: d = np.linalg.norm(P - p, axis=1); glow = np.maximum(glow, s * sm(1, 0.25, d / r))
     glow *= (0.35 + 0.65 * sm(-0.35, 0.5, N(0.018, 21) + 0.5 * N(0.007, 22))) * (0.25 + 0.75 * sm(0.98, 0.6, ao))      # it smoulders in the hollows
@@ -626,9 +627,9 @@ def paint(g, P, only=None):
         elif p.mat == 'throat':                                                                      # raw and wet, going black down the gullet
             c[i], rough[i] = raw(q); c[i] = c[i] * o
         elif p.mat == 'gum': c[i] = mix(np.tile(lin((0.27, 0.06, 0.05)), (len(q), 1)), lin((0.15, 0.03, 0.03)), sm(-0.4, 0.6, nz)) * o; rough[i] = 0.2
-        elif p.mat == 'tongue': c[i] = mix(np.tile(lin((0.36, 0.12, 0.10)), (len(q), 1)), lin((0.18, 0.05, 0.05)), sm(-0.3, 0.6, nz)) * o; rough[i] = 0.2; glow[i] *= 0.3
-        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.20, 0.06, 0.05)) * o, 0.75 * sm(-0.35, 0.45, nz)); rough[i] = 0.42
-        elif p.mat == 'lid': c[i] = mix(c[i], lin((0.235, 0.035, 0.03)), 0.5 + 0.45 * sm(-0.5, 0.3, nz)) * (o * 0.5 + 0.5); rough[i] = 0.24
+        elif p.mat == 'tongue': c[i] = mix(np.tile(lin((0.42, 0.12, 0.10)), (len(q), 1)), lin((0.22, 0.05, 0.05)), sm(-0.3, 0.6, nz)) * (o * 0.6 + 0.4); rough[i] = 0.29; glow[i] *= 0.3
+        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.15, 0.04, 0.035)) * o, 0.8 * sm(-0.3, 0.4, nz) * sm(-0.55, 0.15, noise_at(q, 0.014, 43))); rough[i] = 0.42
+        elif p.mat == 'lid': c[i] = mix(c[i], lin((0.27, 0.04, 0.034)), 0.6 + 0.4 * sm(-0.5, 0.3, nz)) * (o * 0.5 + 0.5); rough[i] = 0.24
         elif p.mat == 'nail': tip = sm(0.012, 0.0, np.linalg.norm(q - p.a[-1], axis=1)); c[i] = mix(np.tile(lin((0.10, 0.07, 0.05)), (len(q), 1)), lin((0.30, 0.23, 0.16)), np.clip(tip * 0.6 + 0.25 * nz, 0, 1)) * o; rough[i] = 0.44 + 0.08 * nz; glow[i] = 0; thin[i] = 0
         elif p.mat == 'wick': c[i] = lin((0.03, 0.025, 0.022)); rough[i] = 0.9; tip = np.linalg.norm(q - p.a[-1], axis=1); glow[i] = sm(0.012, 0.003, tip) * p.lit
     c = mix(base[0], c, cover); rough = base[1] + (rough - base[1]) * cover; glow = base[2] + (glow - base[2]) * cover
@@ -761,7 +762,7 @@ def finish(pool, H, size=2048):
         for b in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
             q = np.round(np.einsum('i,kij->kj', np.array(b) / sum(b), luv)).astype(int).clip(0, size - 1); o = tri[q[:, 1], q[:, 0]]; fold |= (o >= 0) & ~(F[o][:, :, None] == F[:, None, :]).any((1, 2))
         print('folded triangles', int(fold.sum()))
-        if fold.sum() < 90: break
+        if fold.sum() < 125: break
     # --- bake
     me.calc_tangents(); nl = len(me.loops)
     ln, lt, ls = np.zeros(nl * 3, np.float32), np.zeros(nl * 3, np.float32), np.zeros(nl, np.float32)
