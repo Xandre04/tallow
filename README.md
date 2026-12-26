@@ -127,7 +127,7 @@ fallback in code, so the game still runs if a `.glb` is missing.
   <img src="docs/monster-face.jpg" width="68%" alt="In game: its face under the flashlight, and its second form">
 </p>
 
-**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 39k triangles, 2K baked textures): a
+**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 45k triangles, 2K baked textures): a
 starved, too-tall worker rendered down into his own candles. One eye has no lid and catches any light there is; the other
 is sealed under slumped wax with an ember behind it. The jaw hangs from strings of cheek and really moves: slack when it
 wanders, ticking when it listens, torn wide in a chase. Ribs, a hollow belly with a fire in it, a cape of old wax, half-burnt
@@ -135,7 +135,7 @@ candles growing out of its skull and shoulders, and the faces and hands of its v
 third fuse its skull splits open and it grows a second pair of arms.
 
 It is sculpted in code as a signed distance field (`blender/wax_sdf.py`), meshed at about 2.4 million triangles, decimated,
-skinned to 15 bones, and its colour, normal and surface maps are baked in Cycles.
+skinned to 17 bones, and its colour, normal and surface maps are baked straight from the sculpt.
 
 <p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: three praying figures of wax"></p>
 

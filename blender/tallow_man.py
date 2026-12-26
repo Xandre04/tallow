@@ -35,7 +35,7 @@ def pos(b): return BONES[b][1]
 
 S = Sculpt(1931); rng = S.rng
 FLAMES = []                                                        # (bone, bone-local point)
-GLOW = []                                                          # (point, radius, strength)
+CANDLE, GLOW = [], []                                                          # (point, radius, strength)
 DARK = []                                                          # (point, radius, strength) -> sooty hollows
 EYE = V(0.0325, 0.157, 0.0745); EYE_R = 0.0215; BALL = V(0.0032, -0.0036, 0.0022)      # the ball has slipped down in its socket                     # head-local, life-size
 FLESH = []                                                         # (point, radius, strength) -> raw, redder skin
@@ -49,7 +49,7 @@ def candle(bone, root, tip, r, wick=0.03, flame=True, lean=0.0):
     S.ball(b + d * r * 0.95, r * 0.86, k=0.005, op='cut')           # the burnt-out cup
     b = b - d * r * 0.2; w = b + d * wick * 0.7 + V(0, wick * 0.3, 0) + V(U(-1, 1), 0, U(-1, 1)) * 0.004
     S.path([b - d * 0.012, b + d * wick * 0.5, w], [0.0034, 0.003, 0.0024], k=0.002, mat='wick'); S.prims[-1].lit = 1.0 if flame else 0.5
-    DARK.append((S.o + b, r * 1.25, 0.6)); GLOW.append((S.o + b - d * 0.004, r * 1.9, 0.56 * bool(flame))); GLOW.append((S.o + b - d * 0.02, r * 1.6 + 0.032, 0.30 * bool(flame)))
+    DARK.append((S.o + b, r * 1.25, 0.6)); CANDLE.append((S.o + b + d * 0.004, r * 1.5 + 0.044, 0.52 * bool(flame)))
     if flame: FLAMES.append((bone, w))
     for _ in range(3):                                              # wax spilt down its own side
         t = V(U(-1, 1), 0, U(-1, 1)); t = t - d * (t @ d); t /= np.linalg.norm(t) + 1e-6
@@ -384,7 +384,7 @@ def legs():
         S.ball((0, -SHIN + ANKLE, -0.002), 0.024, k=0.014)
         S.path([(0, -SHIN + 0.05, -0.014), (0, -SHIN + 0.022, -0.031)], [0.020, 0.0172], k=0.024)         # heel
         S.path([(0, -SHIN + 0.058, 0.004), (0.003 * s, -SHIN + 0.044, 0.055), (0.004 * s, -SHIN + 0.022, 0.12)], [0.024, 0.0205, 0.015], k=0.02)      # high bony instep
-        S.ell((0, -SHIN + 0.032, 0.022), (0.030, 0.022, 0.046), k=0.022)                                  # no gaps under the arch
+        S.ell((0, -SHIN + 0.040, 0.022), (0.031, 0.026, 0.046), k=0.024)                                  # no gaps under the arch
         S.path([(-0.012 * s, -SHIN + 0.02, 0.0), (-0.016 * s, -SHIN + 0.026, 0.06), (-0.018 * s, -SHIN + 0.016, 0.13)], [0.014, 0.0095, 0.013], k=0.018)
         S.path([(0.014 * s, -SHIN + 0.016, -0.01), (0.021 * s, -SHIN + 0.013, 0.06), (0.024 * s, -SHIN + 0.013, 0.12)], [0.014, 0.0115, 0.0105], k=0.018)
         for f in range(5):                                                                          # long splayed toes; f = 0 is the big one
@@ -450,7 +450,7 @@ def mantle():
         if au < 0.13: continue
         a = au * 1.06                                                                                # 0 = down the spine; it stops short of the arms, so they swing free of it
         x0 = 0.262 * np.sin(a) * sg; z0 = -0.125 * np.cos(a) - 0.012 - 0.03 * (au < 0.7)
-        y0 = 0.885 - 0.045 * au ** 2; L = U(0.16, 0.52) * (1.25 - 0.55 * au) * (0.45 if i % 5 == 0 else 1)
+        y0 = 0.885 - 0.045 * au ** 2; L = U(0.16, 0.52) * (1.25 - 0.55 * au) * (0.45 if i % 5 == 0 else 1.55 if i % 9 == 4 else 1)
         if -0.52 < u < -0.2: L = min(L, U(0.1, 0.16))                                                # the face in its back looks out here
         r = U(0.0095, 0.0190); w = 1.0 + 0.05 * U(0, 1)
         P = [(x0 * 0.72, y0 + 0.008, z0 * 0.72), (x0 * 1.0, y0 - 0.055, z0 * 1.08), (x0 * w * 0.95, y0 - 0.055 - L * 0.45, z0 * 1.03 - 0.004), (x0 * w * 0.84, y0 - 0.055 - L, z0 * 0.90 - 0.006)]
@@ -481,13 +481,13 @@ def runs(fields, count):
         R = np.linspace(r * 0.7, r * 0.85, len(P)); S.path(P, R, k=0.008, bone=q.bone, smooth=1); S.ball(P[-1], r * 1.35, k=0.006, bone=q.bone); done += 1
 
 def big_head():
-    n = len(S.prims), len(DARK), len(GLOW), len(FLAMES); head(); up = lambda p: HEAD + (p - HEAD) * HS
+    n = len(S.prims), len(DARK), len(GLOW), len(FLAMES), len(CANDLE); head(); up = lambda p: HEAD + (p - HEAD) * HS
     for p in S.prims[n[0]:]:
         p.a = up(p.a).astype(np.float32); p.k *= HS
         if p.kind == 'cap': p.b = up(p.b).astype(np.float32); p.ra *= HS; p.rb *= HS
         elif p.kind == 'path': p.ra = (p.ra * HS).astype(np.float32)
         else: p.b = p.b * HS
-    for L, i in ((DARK, n[1]), (GLOW, n[2])): L[i:] = [(up(p), r * HS, s) for p, r, s in L[i:]]
+    for L, i in ((DARK, n[1]), (GLOW, n[2]), (CANDLE, n[4])): L[i:] = [(up(p), r * HS, s) for p, r, s in L[i:]]
     FLAMES[n[3]:] = [(b, q * HS) for b, q in FLAMES[n[3]:]]
     for y, r in ((0.27, 0.075), (0.18, 0.07), (0.1, 0.06)): DARK.append((NECK + V(0, y, 0.03), r, 0.8))      # the throat stays in the shadow of the jaw
 
@@ -520,6 +520,9 @@ def chunk(name):
     if name == 'body': g.D = np.maximum(g.D, 0.001 - g.ax[1][None, :, None])                       # flat soles: nothing below the floor
     v, f = g.mesh(); arm = np.abs(v[:, 0]) > pos('hand_P')[0] - 0.075; y = v[:, 1]                  # each piece keeps its side of the cut
     keep = (y < CUT + 0.003) & ~(arm & (y < w - 0.003)) if name == 'body' else y > CUT - 0.003 if name == 'head' else y < w + 0.003
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    lab = connected_components(coo_matrix((np.ones(len(f) * 2), (f[:, :2].T.ravel(), f[:, 1:].T.ravel())), shape=(len(v), len(v))), directed=False)[1]; top = np.full(lab.max() + 1, -9.0); np.maximum.at(top, lab, v[:, 1])
+    keep &= (np.bincount(lab)[lab] > 260) | ((top[lab] > CUT) & (name == 'body'))                       # nothing floats; but drips cut through at the neck keep their ends
     f = f[keep[f].all(1)]; used = np.unique(f); idx = np.zeros(len(v), np.int32); idx[used] = np.arange(len(used)); f = idx[f]; v = v[used]
     np.save(f'{TMP}/{name}.npy', g.D); return name, v, f, (g.lo, g.res, g.n, g.ax)
 
@@ -584,7 +587,7 @@ def paint(g, P, only=None):
     if only: ao[:] = 1
     ridge = np.clip(-g.sample(P - n * 0.0045) / 0.0045, 0, 1.0); thin = 1 - np.clip(-g.sample(P - n * 0.012) / 0.011, 0, 1)
     N = lambda cell, seed, st=1.0: noise_at(P, cell, seed, st).astype(np.float32)
-    c = np.tile(lin((0.74, 0.665, 0.475)), (len(P), 1)).astype(np.float32)
+    c = np.tile(lin((0.78, 0.695, 0.48)), (len(P), 1)).astype(np.float32)
     c = mix(c, lin((0.76, 0.70, 0.56)), sm(-0.1, 0.7, N(0.11, 11)))                                 # pale fat
     c = mix(c, lin((0.53, 0.40, 0.21)), sm(0.05, 0.8, N(0.075, 12, 1.7)) * 0.75)                    # rancid yellow
     c = mix(c, lin((0.37, 0.36, 0.30)), sm(0.1, 0.8, N(0.06, 13)) * 0.7)                            # dead grey
@@ -604,6 +607,9 @@ def paint(g, P, only=None):
     for a, b, ra, rb in zip(gut[:-1], gut[1:], gr[:-1], gr[1:]):                                       # the gullet, all the way down
         s_ = np.clip(((hd - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); q = np.linalg.norm(hd - a - s_[:, None] * (b - a), axis=1); inside = np.maximum(inside, sm(1.12, 1.0, q / (ra + (rb - ra) * s_)))
     e_ = (hd - V(0, -0.017, 0.040)) / V(0.0355, 0.031, 0.0425); inside = np.maximum(inside, sm(1.15, 0.92, np.linalg.norm(e_, axis=1)) * (n[:, 1] > -0.2))      # and the floor of the mouth, up to the teeth
+    box = sm(0.036, 0.031, np.abs(hd[:, 0])) * sm(-0.060, -0.052, hd[:, 1]) * sm(0.062, 0.055, hd[:, 1]) * sm(0.069, 0.063, hd[:, 2]) * sm(-0.045, -0.038, hd[:, 2])
+    inside = np.maximum(inside, box * (((V(0, 0.0, 0.032) - hd) * n).sum(1) > 0) * (n[:, 1] > -0.35))              # every wall that looks into the mouth
+    inside = np.maximum(inside, sm(0.029, 0.025, np.abs(hd[:, 0])) * sm(-0.050, -0.042, hd[:, 1]) * sm(0.034, 0.028, hd[:, 1]) * sm(0.062, 0.057, hd[:, 2]) * sm(-0.03, -0.022, hd[:, 2]))      # and the back of the tongue, which faces up
     i = np.nonzero(inside > 0.01)[0]
     if len(i) and not only: k_, r_ = raw(P[i]); c[i] = c[i] + (k_ - c[i]) * inside[i][:, None]; rough[i] += (r_ - rough[i]) * inside[i]
     for (p, r, s) in DARK: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.055, 0.025, 0.018)), sm(1, 0.45, d / r) * s)
@@ -618,6 +624,7 @@ def paint(g, P, only=None):
     c = c * (0.86 + 0.3 * sm(0.75, 0.2, ridge))[:, None]
     for (p, r, s) in GLOW: d = np.linalg.norm(P - p, axis=1); glow = np.maximum(glow, s * sm(1, 0.25, d / r))
     glow *= (0.35 + 0.65 * sm(-0.35, 0.5, N(0.018, 21) + 0.5 * N(0.007, 22))) * (0.25 + 0.75 * sm(0.98, 0.6, ao))      # it smoulders in the hollows
+    for (p, r, s) in CANDLE: glow = np.maximum(glow, s * np.clip(1 - np.linalg.norm(P - p, axis=1) / r, 0, 1) ** 0.8)
     edge = 0.0030 * (1 + 0.45 * N(0.005, 37)); best = np.full(len(P), 9.0, np.float32) if only else edge.copy(); base = c.copy(), rough.copy(), glow.copy(); cover = np.zeros(len(P), np.float32)
     for p in [only] if only else S.prims:                                                                               # teeth, eye, gums, claws, wicks
         if p.mat == 'wax' or (p.op != 'add' and p.mat != 'throat') or (p.mat in ('eye', 'wick') and not only): continue
@@ -630,13 +637,13 @@ def paint(g, P, only=None):
             k = np.tile(lin((0.86, 0.83, 0.74)), (len(q), 1)); k = mix(k, lin((0.74, 0.62, 0.36)), sm(-0.2, 0.8, noise_at(q, 0.011, 39)) * 0.45); k = mix(k, lin((0.55, 0.13, 0.09)), sm(0.5, 1.2, a) * 0.9)
             ve = np.abs(noise_at(q, 0.0032, 31)); k = mix(k, lin((0.55, 0.08, 0.06)), (1 - sm(0, 0.14, ve)) * sm(0.42, 0.7, a) * 0.85)
             an = np.arctan2(e @ np.cross(V(0, 1, 0), look), e @ np.cross(look, np.cross(V(0, 1, 0), look))); fib = 0.5 + 0.5 * np.sin(an * 23 + 2.5 * np.sin(an * 7)) * np.sin(an * 41 + 1.7); k = mix(k, lin((0.66, 0.66, 0.53)) * (0.72 + 0.28 * fib)[:, None], sm(0.47, 0.40, a)); k = mix(k, lin((0.30, 0.27, 0.15)), sm(0.25, 0.15, a) * 0.4); k = mix(k, lin((0.10, 0.09, 0.07)), sm(0.09, 0.0, np.abs(a - 0.43)) * 0.9); k = mix(k, lin((0.0, 0.0, 0.0)), sm(0.155, 0.12, a))
-            c[i] = k * (o * 0.4 + 0.6); rough[i] = 0.07; glow[i] = 0; k_ = sm(1.25, 0.6, a)[:, None]; top = 0.6 + 0.4 * sm(0.80, 0.25, e[:, 1]); c[i] = c[i] * (0.22 + 0.78 * k_) * top[:, None]; shine[i] = (0.34 + 0.22 * sm(0.47, 0.40, a)) * top * (1 - sm(0.16, 0.12, a)) * sm(1.05, 0.6, a)
+            c[i] = k * (o * 0.4 + 0.6); rough[i] = 0.07; glow[i] = 0; k_ = sm(1.25, 0.6, a)[:, None]; top = 0.6 + 0.4 * sm(0.80, 0.25, e[:, 1]); c[i] = c[i] * (0.22 + 0.78 * k_) * top[:, None]; shine[i] = (0.44 + 0.16 * sm(0.47, 0.40, a)) * top * (1 - sm(0.16, 0.12, a)) * sm(1.05, 0.6, a)
         elif p.mat == 'tooth': c[i] = mix(mix(np.tile(lin((0.74, 0.66, 0.47)), (len(q), 1)), lin((0.24, 0.13, 0.06)), sm(-0.2, 0.9, nz) * 0.6), lin((0.16, 0.07, 0.04)), np.maximum(sm(0.064, 0.078, (q[:, 1] - HEAD[1]) / HS), sm(-0.013, -0.026, (q[:, 1] - HEAD[1]) / HS)) * 0.8) * o; rough[i] = 0.3; glow[i] *= 0.2
         elif p.mat == 'throat':                                                                      # raw and wet, going black down the gullet
             c[i], rough[i] = raw(q); c[i] = c[i] * o
         elif p.mat == 'gum': c[i] = mix(np.tile(lin((0.27, 0.06, 0.05)), (len(q), 1)), lin((0.15, 0.03, 0.03)), sm(-0.4, 0.6, nz)) * o; rough[i] = 0.2
         elif p.mat == 'tongue': c[i] = mix(np.tile(lin((0.42, 0.12, 0.10)), (len(q), 1)), lin((0.22, 0.05, 0.05)), sm(-0.3, 0.6, nz)) * (o * 0.6 + 0.4); rough[i] = 0.29; glow[i] *= 0.3
-        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.15, 0.04, 0.035)) * o, 0.8 * sm(-0.3, 0.4, nz) * sm(-0.55, 0.15, noise_at(q, 0.014, 43))); rough[i] = 0.42
+        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.17, 0.05, 0.036)) * o, 0.66 * sm(-0.3, 0.4, nz) * sm(-0.55, 0.15, noise_at(q, 0.014, 43))); rough[i] = 0.42
         elif p.mat == 'lid': c[i] = mix(c[i], lin((0.27, 0.04, 0.034)), 0.6 + 0.4 * sm(-0.5, 0.3, nz)) * (o * 0.5 + 0.5); rough[i] = 0.24
         elif p.mat == 'nail': tip = sm(0.012, 0.0, np.linalg.norm(q - p.a[-1], axis=1)); c[i] = mix(np.tile(lin((0.10, 0.07, 0.05)), (len(q), 1)), lin((0.30, 0.23, 0.16)), np.clip(tip * 0.6 + 0.25 * nz, 0, 1)) * o; rough[i] = 0.44 + 0.08 * nz; glow[i] = 0; thin[i] = 0
         elif p.mat == 'wick': c[i] = lin((0.03, 0.025, 0.022)); rough[i] = 0.9; tip = np.linalg.norm(q - p.a[-1], axis=1); glow[i] = sm(0.012, 0.003, tip) * p.lit
@@ -693,6 +700,7 @@ def weights(P, piece):
     # cheeks and the strings in the mouth stretch between skull and jaw
     h, j = names.index('head'), names.index('jaw'); i = np.nonzero(cheek < D.min(1) + 0.0005)[0]
     t = sm(0.115 * HS, 0.0, P[i, 1] - HEAD[1]); W[i] = 0; W[i, h] = 1 - t; W[i, j] = t
+    c, h = names.index('chest'), names.index('hips'); q = W[:, c] * sm(HIPS[1] + 0.06, HIPS[1] - 0.08, P[:, 1]); W[:, c] -= q; W[:, h] += q      # wax below the pelvis hangs from the pelvis, wherever it ran down from
     W[W < 0.03] = 0
     k = np.argsort(-W, axis=1)[:, 4:]; np.put_along_axis(W, k, 0, axis=1)
     return names, W / W.sum(1, keepdims=True)
@@ -753,7 +761,8 @@ def finish(pool, H, size=2048):
                 if len(f) > target * 1.01: p, f = fast_simplification.simplify(p, f, target_count=target, agg=4)
             if k == 'head': p = magnify(p, True)
             if k == 'body': p = foot(p, 1 / 2.4)
-            print(k, len(f), 'triangles')
+            m_ = p[f].mean(1); g_ = field(k, H[k][2]); flap = (np.abs(m_[:, 1] - CUT) < 0.03) & (np.abs(g_.sample(m_.astype(np.float32))) > 0.0055) & (k in ('head', 'body')); f = f[~flap]
+            print(k, len(f), 'triangles', int(flap.sum()), 'flaps')
         Ps.append(p); piece += [k] * len(p); Fs.append(f + o); head_f += [{'body': 1.0, 'head': 2.0, 'eye': 7.0}.get(k, 1.25)] * len(f); o += len(p)
     P, F, head_f = np.vstack(Ps).astype(np.float32), np.vstack(Fs).astype(np.int32), np.array(head_f)
     ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); u = np.zeros(len(F), bool); u[np.unique(np.sort(F, axis=1), axis=0, return_index=True)[1]] = True; F, head_f = F[ok & u], head_f[ok & u]
@@ -772,7 +781,7 @@ def finish(pool, H, size=2048):
         for b in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
             q = np.round(np.einsum('i,kij->kj', np.array(b) / sum(b), luv)).astype(int).clip(0, size - 1); o = tri[q[:, 1], q[:, 0]]; fold |= (o >= 0) & ~(F[o][:, :, None] == F[:, None, :]).any((1, 2))
         print('folded triangles', int(fold.sum()))
-        if fold.sum() < 125: break
+        if fold.sum() < 70: break
     # --- bake
     me.calc_tangents(); nl = len(me.loops)
     ln, lt, ls = np.zeros(nl * 3, np.float32), np.zeros(nl * 3, np.float32), np.zeros(nl, np.float32)

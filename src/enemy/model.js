@@ -168,18 +168,20 @@ function makeMaterial(maps = null) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #ifdef USE_ROUGHNESSMAP
           // soot and the bottom of the throat swallow light: no grey sheen on black
-          float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
+          float tallowSheen = mix(1.0, 0.03 + 0.97 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
           reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
+          // no light reaches the mouth from behind the skull (the lights cast no shadow in there): no bright outline on the tongue
+          reflectedLight.directSpecular *= 1.0 - 0.95 * (1.0 - tallowWax) * step(0.12, texelRoughness.g) * smoothstep(0.55, 0.9, 1.0 - saturate(dot(tallowSoftN, normalize(vViewPosition))));
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
           float tallowBeam = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.03, max(diffuseColor.r, diffuseColor.g));
-          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.83, 0.56), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 5.5, tallowWax)) * tallowBeam * tallowBeam);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.84, 0.58), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 3.4, tallowWax)) * tallowBeam * tallowBeam);
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
         #ifdef USE_ROUGHNESSMAP
           float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine (upper half) or thinness (lower), G roughness, B ember
-          float tallowLit = min(0.04 + diffuseColor.r * 3.2, 1.3);             // soot does not glow at the edges
+          float tallowLit = min(0.04 + diffuseColor.r * 3.2, 1.3) * mix(0.1, 1.0, tallowWax);             // neither soot nor the wet mouth glows at the edges
         #else
           float tallowEmber = vEmber, tallowLit = 0.6 + 0.4 * vColor.r * 2.0;
         #endif
@@ -699,7 +701,7 @@ export class TallowModel {
       // the sole lies flat while it carries weight, peels off the floor from the heel as the leg trails behind,
       // hangs from the ankle in the air and comes down heel first
       const air = f.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, f.u)), sm3 = THREE.MathUtils.smoothstep;
-      const back = f.z - this.hips.position.z, tip = 0.85 * sm3(-back, 0.12, 0.62) * (0.6 + 0.4 * mv) - 0.2 * sm3(back, 0.38, 0.66) + 0.45 * air * (1 - 0.5 * sm3(f.u, 0.5, 1));
+      const back = f.z - this.hips.position.z, tip = 0.85 * sm3(-back, 0.12, 0.62) * (0.6 + 0.4 * mv) - 0.09 * sm3(back, 0.38, 0.66) + 0.45 * air * (1 - 0.5 * sm3(f.u, 0.5, 1));
       const ball = tip > 0 ? 0.14 + 0.08 * sm3(tip, 0.25, 0.6) : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
       v.set(f.x, f.y + ANKLE * ct + ball * st, f.z + ball * (1 - ct) + ANKLE * st).applyMatrix4(this._hipsInv).sub(leg.th.position);
       solveLimb(v.x, v.y, v.z, THIGH, CALF, 1, out);

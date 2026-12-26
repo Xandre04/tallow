@@ -350,3 +350,13 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - Mid-stride freezes were dropped while it walks (they looked like stutter); it still freezes when standing.
 - Listening, it leans on both hands: with the body that low, an arm left hanging is longer than the space under it and went 30 cm into the floor. Any arm that would still reach below the floor bends and lays its hand down.
 - Candle flames stand on the rim of their candle and always burn upward. They used to sit a little beyond it along the candle, which looked like floating once the body leaned forward. Their sprites also fade out before the square border.
+
+## Tallow Man, fourth sculpt (branch `tallow-man-model`)
+
+- Asked for: the same monster, better made. Three rounds, each reviewed by two fresh critics who saw only the before and after pictures. Speed, behaviour, hearing, reach and hitbox are unchanged.
+- The mouth is a real cavity with a gullet, painted red and wet where it faces inward and black further down; the shader keeps the lights behind the skull from drawing bright edges in it.
+- Wax scatters light in the shader (soft shadow edge, red bleed, thin drips let light through) instead of having a plastic highlight. Under the flashlight its brightness rolls off relative to its colour, so it no longer burns out to white.
+- Feet are their own bones now (17 bones, was 15), with flat soles and a pivot at the ball of the foot. Planted feet also keep their heading when it turns, which is an animation fix the new feet needed.
+- Head, hands and feet are magnified before decimation, so they get more triangles than the rest. The bake is written straight from the sculpt (`raster` and the texel baker in `tallow_man.py`), not Cycles, and charts that fold over themselves are laid out again.
+- The candles glow through their own wax with an emissive falloff. No light was added to the scene.
+- 38,677 -> 44,776 triangles; the file went from 4,427 to 3,974 KB because positions and normals are quantised (KHR_mesh_quantization, which the vendored loader reads natively).
