@@ -132,7 +132,7 @@ function makeMaterial(maps = null) {
     color: 0xffffff, vertexColors: true, roughness: 0.46, metalness: 0.0, // muted: pale wax read as bone-white under the flashlight
     emissive: new THREE.Color(0x1c1408), emissiveIntensity: 1.0,
   });
-  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 }, uEyeK: { value: 0.3 }, uCandleK: { value: 0.05 } };
+  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 }, uEyeK: { value: 0.3 }, uCandleK: { value: 0.09 } };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uEmber = uniforms.uEmber; sh.uniforms.uEmberK = uniforms.uEmberK; sh.uniforms.uEyeK = uniforms.uEyeK; sh.uniforms.uCandleK = uniforms.uCandleK;
@@ -150,7 +150,7 @@ function makeMaterial(maps = null) {
           float soft = dot(tallowSoftN, L.direction), sharp = saturate(dot(N, L.direction));
           IncidentLight l = L; l.color *= smoothstep(-0.05, 0.2, soft);      // fine relief may not catch a light that is behind the wax
           RE_Direct_Physical(l, P, N, V, cN, m, r); sharp *= smoothstep(-0.05, 0.2, soft);
-          vec3 wrap = vec3(0.42, 0.2, 0.1) + 0.2 * tallowThin;
+          vec3 wrap = vec3(0.36, 0.21, 0.12) + 0.2 * tallowThin;
           vec3 through = max((vec3(soft) + wrap) / (1.0 + wrap), 0.0); through *= mix(through, vec3(1.0), 0.4);
           vec3 lit = mix(vec3(sharp), through, vec3(0.72, 0.5, 0.36));
           vec3 back = vec3(1.0, 0.42, 0.16) * tallowThin * tallowThin * 0.7 * pow(saturate(dot(V, -normalize(L.direction + N * 0.35))), 3.0);
@@ -171,7 +171,7 @@ function makeMaterial(maps = null) {
           float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
           reflectedLight.directSpecular *= tallowSheen; reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
-          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.92, 0.76), tallowWax) / sqrt(1.0 + 26.0 * tallowWax * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.94, 0.82), tallowWax) / sqrt(1.0 + 40.0 * tallowWax * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
@@ -699,7 +699,7 @@ export class TallowModel {
       // hangs from the ankle in the air and comes down heel first
       const air = f.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, f.u)), sm3 = THREE.MathUtils.smoothstep;
       const back = f.z - this.hips.position.z, tip = 0.85 * sm3(-back, 0.12, 0.62) * (0.6 + 0.4 * mv) - 0.2 * sm3(back, 0.38, 0.66) + 0.45 * air * (1 - 0.5 * sm3(f.u, 0.5, 1));
-      const ball = tip > 0 ? 0.14 : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
+      const ball = tip > 0 ? 0.14 + 0.08 * sm3(tip, 0, 0.4) : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
       v.set(f.x, f.y + ANKLE * ct + ball * st, f.z + ball * (1 - ct) + ANKLE * st).applyMatrix4(this._hipsInv).sub(leg.th.position);
       solveLimb(v.x, v.y, v.z, THIGH, CALF, 1, out);
       leg.th.rotation.set(out.a, 0, out.b); leg.kn.rotation.x = out.k;

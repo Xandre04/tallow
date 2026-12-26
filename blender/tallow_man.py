@@ -37,7 +37,7 @@ S = Sculpt(1931); rng = S.rng
 FLAMES = []                                                        # (bone, bone-local point)
 GLOW = []                                                          # (point, radius, strength)
 DARK = []                                                          # (point, radius, strength) -> sooty hollows
-EYE = V(0.0325, 0.157, 0.0745); EYE_R = 0.0182                     # head-local, life-size
+EYE = V(0.0325, 0.157, 0.0745); EYE_R = 0.0197                     # head-local, life-size
 FLESH = []                                                         # (point, radius, strength) -> raw, redder skin
 U = lambda a, b: float(rng.uniform(a, b))
 
@@ -47,8 +47,8 @@ def candle(bone, root, tip, r, wick=0.03, flame=True, lean=0.0):
     S.path([a - d * 0.02, a, a + (b - a) * 0.5 + V(U(-1, 1), 0, U(-1, 1)) * 0.004, b], [r * 1.9, r * 1.5, r * 1.02, r], k=0.022)
     S.ball(b - d * 0.004, r * 1.12, k=0.006)                        # swollen rim
     S.ball(b + d * r * 0.95, r * 0.86, k=0.005, op='cut')           # the burnt-out cup
-    b = b - d * r * 0.2; w = b + d * wick + V(U(-1, 1), 0, U(-1, 1)) * 0.006
-    S.path([b - d * 0.012, b + d * wick * 0.5, w], [0.0034, 0.003, 0.0024], k=0.002, mat='wick'); S.prims[-1].lit = flame
+    b = b - d * r * 0.2; w = b + d * wick * 0.7 + V(0, wick * 0.3, 0) + V(U(-1, 1), 0, U(-1, 1)) * 0.004
+    S.path([b - d * 0.012, b + d * wick * 0.5, w], [0.0034, 0.003, 0.0024], k=0.002, mat='wick'); S.prims[-1].lit = 1.0 if flame else 0.5
     DARK.append((S.o + b, r * 1.25, 0.6)); GLOW.append((S.o + b - d * 0.004, r * 1.9, 0.38))
     if flame: FLAMES.append((bone, w))
     for _ in range(3):                                              # wax spilt down its own side
@@ -91,7 +91,8 @@ def head():
         return P
     S.ball(EYE, EYE_R, k=0.0015, mat='eye')
     S.path(ring(1.36, 0.0062, 0.0015), 0.0062, k=0.011)
-    S.path(ring(1.12, 0.0026), 0.0026, k=0.0035, mat='lid')
+    S.path(ring(1.10, 0.0030), 0.0030, k=0.0035, mat='lid')
+    S.path([EYE + (look * np.cos(0.88) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(0.88)) * (EYE_R + 0.0016) for f in np.linspace(3.0, 6.5, 9)], [0.002, 0.0032, 0.0042, 0.0046, 0.0050, 0.0044, 0.0046, 0.0034, 0.002], k=0.003, mat='lid')      # raw and wet where the lower lid hangs open
     lid = lambda f, a, h: EYE + (look * np.cos(a) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(a)) * (EYE_R + h)      # the upper lid has slid down over the top of it
     S.path([lid(f, a, 0.0022) for f, a in ((-0.15, 1.25), (0.35, 1.08), (0.85, 0.96), (1.4, 0.88), (1.95, 0.84), (2.5, 0.95), (3.0, 1.16))], [0.0022, 0.0034, 0.0042, 0.0046, 0.0044, 0.0036, 0.0022], k=0.0045)
     S.path([lid(f, 1.24, 0.0045) for f in np.linspace(0.1, 2.9, 7)], 0.0056, k=0.010)
@@ -329,11 +330,11 @@ def hand(s, n):
     S.ell((0, -0.08, 0.019), (0.016, 0.03, 0.009), k=0.012, op='cut')                                # hollow palm
     for f in range(4):
         x = (f - 1.5) * 0.0205 * s; ln = (0.92, 1.08, 1.12, 0.96)[f] if s > 0 else (0.96, 1.1, 1.05, 0.9)[f]
-        kn = V(x * 1.18, -0.128 + abs(f - 1.4) * 0.006, -0.003)
+        kn = V(x * 1.32, -0.128 + abs(f - 1.4) * 0.006, -0.003)
         S.path([(x * 0.55, -0.01, -0.009), (x * 0.95, -0.075, -0.011), kn], [0.005, 0.0052, 0.0085], k=0.007)      # hand bones
         S.ball(kn + V(0, 0, -0.002), 0.0108, k=0.006)
-        th = x * 3.4 + U(-0.05, 0.05); a = U(0.02, 0.16); j = kn; r = 0.0078
-        for L, bend in ((0.112, U(0.18, 0.36)), (0.088, U(0.25, 0.5)), (0.062, U(0.1, 0.4))):
+        th = (-0.27, -0.115, 0.085, 0.25)[f] * s; a = (0.03, 0.20, 0.05, 0.15)[f if s > 0 else 3 - f]; j = kn; r = 0.0078
+        for L, bend in ((0.112, U(0.18, 0.30)), (0.088, U(0.22, 0.36)), (0.062, U(0.08, 0.2))):
             d = V(np.sin(th) * np.cos(a), -np.cos(a) * np.cos(th), np.sin(a)); e = j + d * L * ln
             S.path([j, j + d * L * ln * 0.5 + V(0, 0, 0.0012), e], [r, r * 0.8, r * 0.88], k=0.005)
             S.ball(e, r * 1.17, k=0.005); j = e; r *= 0.86; a += bend
@@ -380,7 +381,7 @@ def legs():
             S.ball((x * 1.38, -SHIN + 0.029, zt + L * 0.48), 0.0084 * b, k=0.006)
             S.path([(x * 1.55, -SHIN + 0.0155, zt + L), (x * 1.62, -SHIN + 0.0155, zt + L + 0.018), (x * 1.66, -SHIN + 0.0045, zt + L + 0.033)], [0.0064 * b, 0.0046 * b, 0.001], k=0.002, mat='nail')
         for i in range(10):                                                                         # the wax it stands in
-            a = U(0, 6.28); S.ell((np.cos(a) * 0.032, -SHIN + 0.008, 0.047 + np.sin(a) * 0.062), (U(.018, .028), U(.0065, .0085), U(.022, .034)), k=0.026)
+            a = U(0, 6.28); S.ell((np.cos(a) * 0.032, -SHIN + 0.010, 0.047 + np.sin(a) * 0.062), (U(.018, .028), U(.0095, .0115), U(.022, .034)), k=0.026)
         S.bone = 'shin_' + n
 
 def pressed_face(c, nrm, sc, bone, roll=0.0, glow=0.5):
@@ -411,7 +412,7 @@ def pressed_hand(c, nrm, sc, bone, roll=0.0):
 
 def others():
     pressed_face(CHEST + V(-0.085, 0.655, -0.118), (-0.35, 0.15, -1), 0.05, 'chest', roll=0.2)          # on its back
-    pressed_face(CHEST + V(0.125, 0.8, 0.045), (0.75, 0.35, 0.8), 0.033, 'chest', roll=-0.35, glow=0.4)  # at the shoulder
+    pressed_face(CHEST + V(0.128, 0.795, 0.072), (0.55, 0.15, 1.0), 0.043, 'chest', roll=-0.3, glow=0.25)  # at the shoulder
     pressed_face(pos('thigh_N') + V(-0.03, -0.3, 0.022), (-0.75, 0, 0.8), 0.036, 'thigh_N', roll=0.15)
     pressed_hand(CHEST + V(-0.115, 0.52, 0.055), (-0.85, 0, 0.6), 0.05, 'chest', roll=0.5)
     pressed_hand(CHEST + V(0.06, 0.55, -0.112), (0.3, 0, -1), 0.052, 'chest', roll=-0.4)
@@ -439,7 +440,7 @@ def mantle():
         if -0.52 < u < -0.2: L = min(L, U(0.1, 0.16))                                                # the face in its back looks out here
         r = U(0.0095, 0.0190); w = 1.0 + 0.05 * U(0, 1)
         P = [(x0 * 0.72, y0 + 0.008, z0 * 0.72), (x0 * 1.0, y0 - 0.055, z0 * 1.12), (x0 * w * 1.02, y0 - 0.055 - L * 0.45, z0 * 1.18 - 0.004), (x0 * w * 0.98, y0 - 0.055 - L, z0 * 1.12 - 0.012)]
-        S.path(P, [r * 1.3, r * 1.25, r * 0.85, r * 0.55], k=0.019); S.ball(P[-1], r * 0.85, k=0.007)
+        S.path(P, [r * 1.3, r * 1.15, r * 0.7, r * 0.42], k=0.012); S.ball(P[-1], r * 0.72, k=0.007)
 
 def group(p): return 'arm' if p.bone.startswith(('upperArm', 'forearm', 'hand')) else 'leg' if p.bone.startswith(('thigh', 'shin', 'foot')) else 'rest'
 
@@ -461,7 +462,7 @@ def runs(fields, count):
             else: free += st
             P.append(p.copy())
             if free > 0.075: break
-        if p[1] < 0.12: continue
+        if p[1] < 0.17: continue
         if group(q) != 'rest' and min(np.abs(fields[k].sample(np.array(P))).min() for k in ('arm', 'leg') if k != group(q)) < 0.012: continue      # not where the hand rests on the thigh
         R = np.linspace(r * 0.7, r * 0.85, len(P)); S.path(P, R, k=0.008, bone=q.bone, smooth=1); S.ball(P[-1], r * 1.35, k=0.006, bone=q.bone); done += 1
 
@@ -502,6 +503,7 @@ def chunk(name):
         g.D = apart(g.D, 'leg', HIPS[1] - 0.09, HIPS[1] - 0.16); g.D = apart(g.D, 'arm', pos('upperArm_P')[1] - 0.045, pos('upperArm_P')[1] - 0.12)
     amp = 0.55 if name in ('head', 'hand_P', 'hand_N') else 1.0                                    # hand-made unevenness
     g.D += noise(g.ax, 0.05, 1, 2.0) * 0.0024 * amp + noise(g.ax, 0.017, 2, 1.8) * 0.0011 * amp + noise(g.ax, 0.0065, 3, 2.2) * 0.00042
+    if name == 'body': g.D = np.maximum(g.D, 0.001 - g.ax[1][None, :, None])                       # flat soles: nothing below the floor
     v, f = g.mesh(); arm = np.abs(v[:, 0]) > pos('hand_P')[0] - 0.075; y = v[:, 1]                  # each piece keeps its side of the cut
     keep = (y < CUT + 0.003) & ~(arm & (y < w - 0.003)) if name == 'body' else y > CUT - 0.003 if name == 'head' else y < w + 0.003
     f = f[keep[f].all(1)]; used = np.unique(f); idx = np.zeros(len(v), np.int32); idx[used] = np.arange(len(used)); f = idx[f]; v = v[used]
@@ -555,7 +557,7 @@ LOOK = V(-0.1, -0.06, 1)                                            # it looks s
 def extras(fine):
     """Parts too small and too clean for the wax: the eye, and every wick (mesh, bone). `fine` = for baking from."""
     yield 'eye', *(eyeball(60, 96) if fine else eyeball(11, 22)), 'head'
-    for i, p in enumerate(q for q in S.prims if q.mat == 'wick'): yield f'wick{i}', *tube(p.a[::1 if fine else 3], p.ra[::1 if fine else 3], 16 if fine else 5), p.bone
+    for i, p in enumerate(q for q in S.prims if q.mat == 'wick'): j = range(len(p.a)) if fine else [*range(0, len(p.a) - 1, 3), len(p.a) - 1]; yield f'wick{i}', *tube(p.a[j], p.ra[j], 16 if fine else 5), p.bone      # the tip stays where the flame is
 
 def lin(c): c = np.asarray(c, dtype=np.float32); return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -568,14 +570,14 @@ def paint(g, P, only=None):
     if only: ao[:] = 1
     ridge = np.clip(-g.sample(P - n * 0.0045) / 0.0045, 0, 1.0); thin = 1 - np.clip(-g.sample(P - n * 0.012) / 0.011, 0, 1)
     N = lambda cell, seed, st=1.0: noise_at(P, cell, seed, st).astype(np.float32)
-    c = np.tile(lin((0.73, 0.63, 0.43)), (len(P), 1)).astype(np.float32)
-    c = mix(c, lin((0.78, 0.69, 0.51)), sm(-0.1, 0.7, N(0.11, 11)))                                 # pale fat
+    c = np.tile(lin((0.70, 0.635, 0.475)), (len(P), 1)).astype(np.float32)
+    c = mix(c, lin((0.76, 0.70, 0.56)), sm(-0.1, 0.7, N(0.11, 11)))                                 # pale fat
     c = mix(c, lin((0.53, 0.40, 0.21)), sm(0.05, 0.8, N(0.075, 12, 1.7)) * 0.75)                    # rancid yellow
     c = mix(c, lin((0.37, 0.36, 0.30)), sm(0.1, 0.8, N(0.06, 13)) * 0.7)                            # dead grey
     c = mix(c, lin((0.46, 0.25, 0.20)), sm(0.3, 0.9, N(0.045, 14)) * 0.45)                        # bruises
     v1 = np.abs(N(0.028, 15, 1.6) + 0.45 * N(0.012, 16)); c = mix(c, lin((0.30, 0.15, 0.17)), (1 - sm(0.0, 0.06, v1)) * 0.4 * sm(0.1, 0.7, N(0.09, 38)))      # veins under the skin
-    c = mix(c, lin((0.24, 0.17, 0.10)), sm(0.25, 0.75, N(0.011, 17, 9.0) + 0.25 * N(0.05, 18)) * 0.3)      # grime that ran down
-    c = mix(c, lin((0.88, 0.69, 0.38)), thin * 0.55)
+    c = mix(c, lin((0.24, 0.17, 0.10)), sm(0.25, 0.75, N(0.011, 17, 9.0) + 0.25 * N(0.05, 18)) * 0.42)      # grime that ran down
+    c = mix(c, lin((0.86, 0.71, 0.45)), thin * 0.5)
     rough = 0.66 + 0.16 * N(0.03, 19) + 0.10 * N(0.008, 20) - 0.10 * sm(0.3, 0.9, N(0.05, 25, 3.0))      # dull, with greasier runs
     glow = np.zeros(len(P), dtype=np.float32); shine = np.zeros(len(P), dtype=np.float32)
     for (p, r, s) in FLESH: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.52, 0.34, 0.27)), sm(1, 0.3, d / r) * s)
@@ -590,11 +592,11 @@ def paint(g, P, only=None):
     for p in S.prims:                                                                               # soot around and under every wick
         if p.mat == 'wick':
             a = p.a[0]; q = P - a; d = np.linalg.norm(q, axis=1); c = mix(c, lin((0.05, 0.04, 0.032)), sm(0.022, 0.006, d) * 0.85)
-            h = np.hypot(q[:, 0], q[:, 2]); c = mix(c, lin((0.09, 0.07, 0.05)), sm(0.02, 0.004, h) * sm(-0.16, -0.02, q[:, 1]) * (q[:, 1] < 0) * 0.55)
+            h = np.hypot(q[:, 0], q[:, 2]); c = mix(c, lin((0.09, 0.07, 0.05)), sm(0.026, 0.004, h) * sm(-0.16, -0.02, q[:, 1]) * (q[:, 1] < 0) * 0.7)
     grime = sm(0.95, 0.35, P[:, 1]) * 0.55 + sm(1.05, 0.5, P[:, 1]) * (np.abs(P[:, 0]) > 0.19) * 0.45                    # burnt black toward the hands and feet
-    c = mix(c, lin((0.13, 0.095, 0.07)), np.clip(grime * (1.15 + 0.4 * N(0.05, 23, 1.8)), 0, 0.9))
-    c = mix(c, lin((0.17, 0.125, 0.085)), sm(0.1, 0.8, N(0.07, 24, 1.6)) * 0.42)                       # smoke
-    c = c * (0.10 + 0.90 * np.clip(ao, 0, 1) ** 1.7)[:, None]; c = mix(c, c * lin((0.90, 0.56, 0.34)), 1 - np.clip(ao, 0, 1))
+    c = mix(c, lin((0.13, 0.095, 0.07)), np.clip(grime * (1.35 + 0.5 * N(0.05, 23, 1.8)), 0, 0.9))
+    c = mix(c, lin((0.17, 0.125, 0.085)), sm(0.1, 0.8, N(0.07, 24, 1.6)) * 0.55)                       # smoke
+    c = c * (0.10 + 0.90 * np.clip(ao, 0, 1) ** 1.7)[:, None]; c = mix(c, c * lin((0.80, 0.56, 0.42)), 1 - np.clip(ao, 0, 1))
     c = c * (0.86 + 0.3 * sm(0.75, 0.2, ridge))[:, None]
     for (p, r, s) in GLOW: d = np.linalg.norm(P - p, axis=1); glow = np.maximum(glow, s * sm(1, 0.25, d / r))
     glow *= (0.35 + 0.65 * sm(-0.35, 0.5, N(0.018, 21) + 0.5 * N(0.007, 22))) * (0.25 + 0.75 * sm(0.98, 0.6, ao))      # it smoulders in the hollows
@@ -616,8 +618,8 @@ def paint(g, P, only=None):
             c[i], rough[i] = raw(q); c[i] = c[i] * o
         elif p.mat == 'gum': c[i] = mix(np.tile(lin((0.36, 0.10, 0.085)), (len(q), 1)), lin((0.20, 0.05, 0.05)), sm(-0.4, 0.6, nz)) * o; rough[i] = 0.2
         elif p.mat == 'tongue': c[i] = mix(np.tile(lin((0.36, 0.12, 0.10)), (len(q), 1)), lin((0.18, 0.05, 0.05)), sm(-0.3, 0.6, nz)) * o; rough[i] = 0.2; glow[i] *= 0.3
-        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.27, 0.11, 0.09)) * o, 0.2 + 0.5 * sm(-0.5, 0.5, nz)); rough[i] = 0.36
-        elif p.mat == 'lid': c[i] = mix(c[i], lin((0.27, 0.085, 0.065)), np.full(len(q), 0.8)) * o; rough[i] = 0.18
+        elif p.mat == 'lip': c[i] = mix(c[i], lin((0.27, 0.11, 0.09)) * o, 0.1 + 0.5 * sm(-0.6, 0.7, nz)); rough[i] = 0.42
+        elif p.mat == 'lid': c[i] = mix(c[i], lin((0.40, 0.07, 0.055)), np.full(len(q), 0.88)) * (o * 0.5 + 0.5); rough[i] = 0.16
         elif p.mat == 'nail': c[i] = lin((0.085, 0.06, 0.042)) * o; rough[i] = 0.24; glow[i] = 0
         elif p.mat == 'wick': c[i] = lin((0.03, 0.025, 0.022)); rough[i] = 0.9; tip = np.linalg.norm(q - p.a[-1], axis=1); glow[i] = sm(0.012, 0.003, tip) * p.lit
     c = mix(base[0], c, cover); rough = base[1] + (rough - base[1]) * cover; glow = base[2] + (glow - base[2]) * cover
@@ -666,7 +668,7 @@ def weights(P, piece):
     # limbs: blend along the bone around each joint, so elbows and knees fold instead of tearing
     for up, lo in [('upperArm', 'forearm'), ('forearm', 'hand'), ('thigh', 'shin'), ('shin', 'foot')]:
         for n in 'PN':
-            a, b = names.index(f'{up}_{n}'), names.index(f'{lo}_{n}'); i = np.nonzero((own == a) | (own == b))[0]; r = {'hand': 0.022, 'foot': 0.026}.get(lo, 0.045)
+            a, b = names.index(f'{up}_{n}'), names.index(f'{lo}_{n}'); i = np.nonzero((own == a) | (own == b))[0]; r = {'hand': 0.022, 'foot': 0.026, 'shin': 0.085, 'forearm': 0.062}[lo]
             t = sm(r, -r, P[i, 1] - BONES[f'{lo}_{n}'][1][1]); far = (np.abs(P[i, 1] - BONES[f'{lo}_{n}'][1][1]) < (0.09 if lo == 'foot' else 0.2))
             far |= np.where(own[i] == a, t > 0, (t < 1) | (lo in ('hand', 'foot')))                                                  # a drip that runs past the joint goes with what it lies on, and nothing hanging beside a finger may pull on it
             k = i[far]; W[k] = 0; W[k, a] = 1 - t[far]; W[k, b] = t[far]
