@@ -20,11 +20,12 @@ def seg(X, Y, Z, a, b, ra, rb):
     return np.sqrt((px - t * d[0]) ** 2 + (py - t * d[1]) ** 2 + (pz - t * d[2]) ** 2) - (ra + (rb - ra) * t)
 
 class Prim:
-    """kind 'cap' (a, b, ra, rb), 'path' (points a, radii ra) or 'ell' (centre, radii, rotation). op 'add' | 'cut'. k = blend radius.
+    """kind 'cap' (a, b, ra, rb), 'path' (points a, radii ra), 'ell' (centre, radii, rotation) or 'vol' (a scanned volume: origin,
+    scale, rotation, ra = (grid, corner, cell, warp), rb = its box in its own coordinates). late: added after the rot. op 'add' | 'cut'. k = blend radius.
     bone: which bone the wax follows. mat: what it is painted as. lit: this wick burns."""
-    __slots__ = ('kind', 'op', 'a', 'b', 'ra', 'rb', 'R', 'k', 'bone', 'mat', 'lit')
+    __slots__ = ('kind', 'op', 'a', 'b', 'ra', 'rb', 'R', 'k', 'bone', 'mat', 'lit', 'late')
     def __init__(s, kind, a, b, ra, rb, R, k, op, bone, mat):
-        s.kind, s.a, s.b, s.ra, s.rb, s.R, s.k, s.op, s.bone, s.mat = kind, a, b, ra, rb, R, k, op, bone, mat; s.lit = True
+        s.kind, s.a, s.b, s.ra, s.rb, s.R, s.k, s.op, s.bone, s.mat = kind, a, b, ra, rb, R, k, op, bone, mat; s.lit = True; s.late = False
 
     def bounds(s, pad):
         if s.kind == 'path':
@@ -33,6 +34,9 @@ class Prim:
         if s.kind == 'cap':
             r = max(s.ra, s.rb) + pad
             return np.minimum(s.a, s.b) - r, np.maximum(s.a, s.b) + r
+        if s.kind == 'vol':
+            c = np.array([[(s.rb[i][a] * s.b[a]) for a, i in enumerate(q)] for q in np.ndindex(2, 2, 2)], np.float32) @ s.R.T + s.a
+            return c.min(0) - pad, c.max(0) + pad
         e = np.abs(s.R) @ s.b + pad
         return s.a - e, s.a + e
 
@@ -48,6 +52,12 @@ class Prim:
         lx = R[0, 0] * px + R[1, 0] * py + R[2, 0] * pz
         ly = R[0, 1] * px + R[1, 1] * py + R[2, 1] * pz
         lz = R[0, 2] * px + R[1, 2] * py + R[2, 2] * pz
+        if s.kind == 'vol':
+            G, lo, cell, warp = s.ra; q = [np.asarray(a, np.float32) for a in np.broadcast_arrays(lx / r[0], ly / r[1], lz / r[2])]
+            box = np.maximum.reduce([np.maximum(s.rb[0][a] - q[a], q[a] - s.rb[1][a]) for a in range(3)])       # nothing outside its box
+            if warp: q = warp(*q)
+            c = [(q[a] - lo[a]) / cell for a in range(3)]; d = ndimage.map_coordinates(G, c, order=1, mode='nearest')
+            return np.maximum(d, box) * float(r.mean())
         k0 = np.sqrt((lx / r[0]) ** 2 + (ly / r[1]) ** 2 + (lz / r[2]) ** 2)
         k1 = np.sqrt((lx / r[0] ** 2) ** 2 + (ly / r[1] ** 2) ** 2 + (lz / r[2] ** 2) ** 2) + 1e-6
         return k0 * (k0 - 1) / k1
@@ -55,12 +65,16 @@ class Prim:
 class Sculpt:
     """Collects primitives. `at` offsets everything that follows (so parts can be written in bone-local coordinates)."""
     def __init__(s, seed=1931):
-        s.prims = []; s.o = V(0, 0, 0); s.bone = 'hips'; s.rng = np.random.default_rng(seed)
+        s.prims = []; s.o = V(0, 0, 0); s.bone = 'hips'; s.late = False; s.rng = np.random.default_rng(seed)
 
     def at(s, origin, bone): s.o = V(*origin); s.bone = bone; return s
 
     def _add(s, kind, a, b, ra, rb, R, k, op, bone, mat):
-        s.prims.append(Prim(kind, a, b, ra, rb, R, k, op, bone or s.bone, mat))
+        s.prims.append(Prim(kind, a, b, ra, rb, R, k, op, bone or s.bone, mat)); s.prims[-1].late = s.late
+
+    def vol(s, G, lo, cell, c, scale, box, R=None, warp=None, k=0.006, bone=None, mat='bone'):
+        """A scanned shape (a grid of distances) placed at c, optionally bent by `warp` (own coordinates -> scan coordinates)."""
+        s._add('vol', V(*c) + s.o, V(scale, scale, scale), (G, lo, cell, warp), (V(*box[0]), V(*box[1])), np.eye(3, dtype=np.float32) if R is None else R, k, 'add', bone, mat)
 
     def cap(s, a, b, ra, rb=None, k=0.02, op='add', bone=None, mat='wax'):
         s._add('cap', V(*a) + s.o, V(*b) + s.o, ra, ra if rb is None else rb, None, k, op, bone, mat)

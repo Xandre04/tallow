@@ -129,13 +129,14 @@ fallback in code, so the game still runs if a `.glb` is missing.
 
 **The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 45k triangles, 2K baked textures): a
 starved, too-tall worker rendered down into his own candles, and rotting under the wax: green, bruised skin, open
-wounds, bare bone, no nose left. One eye has no lid and has gone milky, but still catches any light there is; the other
+wounds, bare bone. Half the face has slid off a real skull (a BodyParts3D scan, see `CREDITS.md`) that is melting too, and
+one milky eye is sinking into its socket with it; the other
 is sealed under slumped wax with an ember behind it. The jaw hangs from strings of cheek and really moves: slack when it
 wanders, ticking when it listens, torn wide in a chase. Ribs, a hollow belly with a fire in it, a cape of old wax, half-burnt
-candles growing out of its skull and shoulders, and the faces and hands of its victims pressing out from inside. After the
+candles growing out of its skull and shoulders, and the skulls, faces and hands of its victims pressing out from inside. After the
 third fuse its skull splits open and it grows a second pair of arms.
 
-It is sculpted in code as a signed distance field (`blender/wax_sdf.py`), meshed at about 2.4 million triangles, decimated,
+It is sculpted in code as a signed distance field (`blender/wax_sdf.py`) with the skull scan as a distance volume inside it, meshed at about 2.4 million triangles, decimated,
 skinned to 17 bones, and its colour, normal and surface maps are baked straight from the sculpt.
 
 <p align="center"><img src="docs/soul.jpg" width="70%" alt="The trapped souls: three praying figures of wax"></p>

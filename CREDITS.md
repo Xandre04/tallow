@@ -7,7 +7,15 @@
 - **Playwright** (Apache-2.0) is a dev dependency used only by the automated test bot in `tools/`. It is not needed to play.
 
 ## Assets
-None downloaded. Two file-based models were made for this project in Blender, by script, with the free `bpy`
+One downloaded source, a real human skull scan, used inside the Tallow Man:
+- **Anatomy: BodyParts3D (c) The Database Center for Life Science**, licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+  Taken from **open-anatomy-3d** 0.1.0 by MervinR07, who modified it, also CC BY 4.0. https://github.com/MervinR07/open-anatomy-3d
+  Changed here: the skull, jaw and teeth were turned into a distance volume (`blender/skull.npz`), then melted, warped,
+  cut and covered in wax and flesh for his head and for the four skulls stuck in his body. The result is in
+  `assets/models/tallow.glb`.
+
+The file-based models were made for this project in Blender, by script, with the free `bpy`
 package (Blender is GPL; its output is ours):
 - `assets/models/locker.glb` (`blender/locker.py`)
 - `assets/models/tallow.glb`, the Tallow Man: sculpt, textures and rig (`blender/tallow_man.py`, `blender/wax_sdf.py`;
@@ -21,4 +29,4 @@ Everything else is generated at runtime by the game's own code:
 - Audio: synthesised with the Web Audio API (`src/audio/`).
 - Fonts: the system's own serif and monospace fonts.
 
-Story, setting and monster are original to this project.
+Story, setting and monster design are original to this project.
