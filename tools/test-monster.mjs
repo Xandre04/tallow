@@ -28,7 +28,7 @@ try {
       ok: !!(m.hips && m.chest && m.neck && m.head && m.jaw && m.flames && m.flameMat && m.material.userData.uniforms),
       sculpted: !!window.__game.enemy.model.constructor.assets?.geometry, flames: m.flameCount };
   });
-  check(rig.ok && rig.bones === 15 && rig.arms === 2 && rig.legs === 2, `rig API intact ${JSON.stringify(rig)}`);
+  check(rig.ok && rig.bones === 17 && rig.arms === 2 && rig.legs === 2, `rig API intact ${JSON.stringify(rig)}`);
   check(rig.sculpted, 'sculpted body loaded from tallow.glb');
   check(rig.tris < 45000, `triangles ${rig.tris} < 45000`);
   const side = { yaw: Math.PI / 2, pitch: 0.1 };
@@ -55,7 +55,7 @@ try {
         const y = e.brain.yaw += turn * dt; e.position.x += Math.sin(y) * speed * dt; e.position.z += Math.cos(y) * speed * dt;
         const a = { speed, sniff: false, armsUp: alert, alert, reach: false, death: 0 };
         e.readMotion(dt, a); m.update(dt, a); e.syncMesh(); m.root.updateMatrixWorld(true);
-        const f = m.legs.map((l) => l.kn.localToWorld(V.clone().set(0, -0.72, 0)));
+        const f = m.legs.map((l) => l.ft.localToWorld(V.clone().set(0, -0.045, 0.09)));
         if (i > 120) m.gait.feet.forEach((q, k) => { if (q.u < 0) { sum += Math.hypot(f[k].x - prev[k].x, f[k].z - prev[k].z) / dt; n++; } });
         prev = f;
       }

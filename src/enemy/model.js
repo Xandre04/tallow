@@ -1,5 +1,5 @@
 // The Tallow Man: the sculpted, textured, smooth-skinned body from assets/models/tallow.glb (blender/tallow_man.py)
-// and its procedural animation. One skinned mesh (15 bones) + 2 Points objects for the wick flames.
+// and its procedural animation. One skinned mesh (17 bones) + 2 Points objects for the wick flames.
 // If the file cannot be loaded, a simple procedural wax figure on the same rig stands in for it.
 import * as THREE from 'three';
 import { Gait, Spring, solveLimb } from './gait.js';
@@ -141,11 +141,39 @@ function makeMaterial(maps = null) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = smoothstep(2.1, 3.1, position.y);\n#ifndef USE_ROUGHNESSMAP\nvEmber = glow;\n#else\nvEmber = 0.0;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nuniform float uEyeK;\nuniform float uCandleK;\nvarying float vEmber;\nvarying float vCrown;')
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+        #ifdef USE_ROUGHNESSMAP
+        // Light sinks into wax and comes out again further on, red furthest: small dents fill with light, the edge of the
+        // shadow glows, and thin drips let light through. Wet parts (low roughness: mouth, eye) are left as they are.
+        float tallowThin = 0.0, tallowWax = 0.0; vec3 tallowSoftN = vec3(0.0, 0.0, 1.0);
+        void RE_Direct_Tallow(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight r) {
+          RE_Direct_Physical(L, P, N, V, cN, m, r);
+          float sharp = saturate(dot(N, L.direction)), soft = dot(tallowSoftN, L.direction);
+          vec3 wrap = vec3(0.42, 0.2, 0.1) + 0.2 * tallowThin;
+          vec3 through = max((vec3(soft) + wrap) / (1.0 + wrap), 0.0); through *= mix(through, vec3(1.0), 0.4);
+          vec3 lit = mix(vec3(sharp), through, vec3(0.72, 0.5, 0.36));
+          vec3 back = vec3(1.0, 0.42, 0.16) * tallowThin * tallowThin * 0.7 * pow(saturate(dot(V, -normalize(L.direction + N * 0.35))), 3.0);
+          r.directDiffuse += L.color * m.diffuseContribution * RECIPROCAL_PI * (lit - sharp + back) * tallowWax;
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Tallow
+        #endif`)
+      .replace('#include <lights_fragment_begin>', `
+        #ifdef USE_ROUGHNESSMAP
+          tallowThin = saturate(texelRoughness.r / 0.45) * step(texelRoughness.r, 0.47); tallowWax = smoothstep(0.3, 0.45, texelRoughness.g);
+          tallowSoftN = nonPerturbedNormal;
+        #endif
+        #include <lights_fragment_begin>`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #ifdef USE_ROUGHNESSMAP
+          // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
+          reflectedLight.directDiffuse *= vec3(1.0, 0.93, 0.80) / (1.0 + 4.0 * tallowWax * max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)));
+        #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
         #ifdef USE_ROUGHNESSMAP
-          float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine, G roughness, B ember
+          float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine (upper half) or thinness (lower), G roughness, B ember
           float tallowLit = 0.35 + diffuseColor.r * 2.0;             // soot does not glow at the edges
         #else
           float tallowEmber = vEmber, tallowLit = 0.6 + 0.4 * vColor.r * 2.0;
@@ -157,7 +185,7 @@ function makeMaterial(maps = null) {
         // the ember inside it, seen in the open belly, the throat, behind the sealed eye and between the ribs
         totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber;
         #ifdef USE_ROUGHNESSMAP
-          totalEmissiveRadiance += vec3(0.95, 1.0, 0.82) * uEyeK * texelRoughness.r;   // the eye without a lid catches any light there is
+          totalEmissiveRadiance += vec3(0.95, 1.0, 0.82) * uEyeK * max(0.0, texelRoughness.r * 2.0 - 1.0);   // the eye without a lid catches any light there is
         #endif`);
   };
   mat.customProgramCacheKey = () => 'tallow-wax';
@@ -178,7 +206,7 @@ function makeFlameMaterial() {
         float dist = -mv.z;
         vFade = exp(-dist * 0.05);
         gl_PointSize = clamp(aSize * f * (0.85 + 0.25 * uIntensity) * uScale / max(dist, 0.05), 0.0, 96.0);
-        mv.y += 0.22 * gl_PointSize * dist / uScale;   // the flame stands on its point, whichever way the candle leans
+        mv.y += 0.17 * gl_PointSize * dist / uScale;   // the flame stands on the end of its wick, whichever way the candle leans
         mv.z += 0.02;
         gl_Position = projectionMatrix * mv;
       }`,
@@ -231,7 +259,8 @@ const tr = (t, f, a) => Math.sin(t * f) * a + Math.sin(t * f * 1.7 + 1.3) * a * 
 // too tall (~2.9 m upright, ~2.7 m stooped), arms that hang past the knees, a long neck (blender/tallow_man.py matches)
 const HIP_Y = 1.5, THIGH = 0.76, SHIN = 0.72, UPPER = 0.74, FORE = 0.74;
 const HAND_LEN = 0.41, WRIST_Y = 0.125; // hand length, and wrist height with the hand laid on the floor
-const LEG_MAX = (THIGH + SHIN) * 0.985;
+const ANKLE = 0.06, CALF = SHIN - ANKLE;            // ankle joint above the sole
+const LEG_MAX = (THIGH + CALF) * 0.985;
 const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.36, SH_X = 0.235, HIP_X = 0.1, JAW_Y = 0.114;
 
 export class TallowModel {
@@ -260,20 +289,11 @@ export class TallowModel {
   boneTable() {
     const t = { hips: this.hips, chest: this.chest, neck: this.neck, head: this.head, jaw: this.jaw };
     for (const a of this.arms) { const n = a.side > 0 ? 'P' : 'N'; t['upperArm_' + n] = a.sh; t['forearm_' + n] = a.el; t['hand_' + n] = a.wr; }
-    for (const l of this.legs) { const n = l.side > 0 ? 'P' : 'N'; t['thigh_' + n] = l.th; t['shin_' + n] = l.kn; }
+    for (const l of this.legs) { const n = l.side > 0 ? 'P' : 'N'; t['thigh_' + n] = l.th; t['shin_' + n] = l.kn; t['foot_' + n] = l.ft; }
     return t;
   }
 
   /** The sculpted body: its geometry is already in bind pose and weighted, only the bone order has to be mapped. */
-  /** The middle of a candle's rim, from the wax around its flame marker (the marker floats a little beyond it). */
-  candleTip(geo, flame, out) {
-    const P = geo.attributes.position; let best = Infinity, n = 0;
-    for (let i = 0; i < P.count; i++) best = Math.min(best, _v.fromBufferAttribute(P, i).distanceToSquared(flame));
-    const r = (Math.sqrt(best) + 0.012) ** 2; out.set(0, 0, 0);
-    for (let i = 0; i < P.count; i++) if (_v.fromBufferAttribute(P, i).distanceToSquared(flame) <= r) { out.add(_v); n++; }
-    return out.divideScalar(n);
-  }
-
   buildSculpt(A) {
     const table = this.boneTable(), names = Object.keys(table), map = A.bones.map((n) => names.indexOf(n));
     const geo = A.geometry.clone(), si = geo.attributes.skinIndex, n = si.count, out = new Uint16Array(n * 4);
@@ -283,7 +303,7 @@ export class TallowModel {
     const R = this.rng, at = new THREE.Vector3();
     const flames = (bone) => {
       const p = [], ph = [], sz = [];
-      for (const v of A.flames[bone] || []) { this.candleTip(geo, v, at).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
+      for (const v of A.flames[bone] || []) { at.copy(v).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
       return p.length ? this.makeFlames(p, ph, sz, table[bone], bone === 'chest' ? 'flames' : 'flames-' + bone) : null;
     };
     this.flames = flames('chest'); this.headFlames = flames('head');
@@ -355,7 +375,8 @@ export class TallowModel {
     this.legs = [1, -1].map((side) => {
       const th = new THREE.Bone(); th.position.set(HIP_X * side, -0.02, 0); this.hips.add(th);
       const kn = new THREE.Bone(); kn.position.y = -THIGH; th.add(kn);
-      return { side, th, kn };
+      const ft = new THREE.Bone(); ft.position.y = -CALF; kn.add(ft);
+      return { side, th, kn, ft };
     });
 
     if (TallowModel.assets) { this.buildSculpt(TallowModel.assets); return; }
@@ -644,7 +665,7 @@ export class TallowModel {
       + bounce * lerp(0.03, -0.075, run) - 0.055 * limp;
     for (const f of g.feet) if (f.u < 0) {                                  // never higher than a planted leg can reach
       const dx = f.x - this.hips.position.x - f.side * HIP_X, dz = f.z - this.hips.position.z;
-      hy = Math.min(hy, 0.05 + Math.sqrt(Math.max(0.5, LEG_MAX * LEG_MAX - dx * dx - dz * dz)));
+      hy = Math.min(hy, 0.02 + ANKLE + Math.sqrt(Math.max(0.5, LEG_MAX * LEG_MAX - dx * dx - dz * dz)));
     }
     this.hipY += (hy - this.hipY) * kf(22, dt || 1);
     this.hips.position.y = this.hipY;
@@ -670,12 +691,15 @@ export class TallowModel {
     this._chestM.multiplyMatrices(this.hips.matrix, this.chest.matrix); this._chestInv.copy(this._chestM).invert();
     this.legs.forEach((leg, i) => {
       const f = g.feet[i];
-      // the foot is one piece with the shin: raise the ankle so that neither toe nor heel sinks into the floor
-      const tilt = leg.tilt || 0, tip = tilt > 0 ? 0.2 * Math.sin(tilt) : -0.06 * Math.sin(tilt);
-      v.set(f.x, f.y + 0.015 + tip, f.z).applyMatrix4(this._hipsInv).sub(leg.th.position);
-      solveLimb(v.x, v.y, v.z, THIGH, SHIN, 1, out);
+      // the sole lies flat while it carries weight, peels off the floor from the heel as the leg trails behind,
+      // hangs from the ankle in the air and comes down heel first
+      const air = f.u < 0 ? 0 : Math.sin(Math.PI * Math.min(1, f.u)), sm3 = THREE.MathUtils.smoothstep;
+      const back = f.z - this.hips.position.z, tip = 0.85 * sm3(-back, 0.12, 0.62) * (0.6 + 0.4 * mv) - 0.2 * sm3(back, 0.38, 0.66) + 0.45 * air * (1 - 0.5 * sm3(f.u, 0.5, 1));
+      const ball = tip > 0 ? 0.14 : -0.05, st = Math.sin(tip), ct = Math.cos(tip);        // it turns on the ball of the foot, or on the heel
+      v.set(f.x, f.y + ANKLE * ct + ball * st, f.z + ball * (1 - ct) + ANKLE * st).applyMatrix4(this._hipsInv).sub(leg.th.position);
+      solveLimb(v.x, v.y, v.z, THIGH, CALF, 1, out);
       leg.th.rotation.set(out.a, 0, out.b); leg.kn.rotation.x = out.k;
-      leg.tilt = out.a + out.k;
+      leg.ft.rotation.x = clamp(tip - out.a - out.k, -1.35, 0.9); leg.ft.rotation.z = -out.b - this.hips.rotation.z;
     });
 
     // head: the neck juts forward like a vulture's; the head is cocked back up so the face looks ahead, turns into
@@ -738,7 +762,7 @@ export class TallowModel {
     // so the face hangs right in front of the camera, both claws reaching past the view. Trembling.
     if (D > 0.001) {
       const P = this.deathPose;
-      for (const lg of this.legs) { lg.th.rotation.x = lerp(lg.th.rotation.x, P.thigh, D); lg.kn.rotation.x = lerp(lg.kn.rotation.x, P.knee, D); lg.th.rotation.z = lerp(lg.th.rotation.z, 0.35 * lg.side, D); }
+      for (const lg of this.legs) { lg.th.rotation.x = lerp(lg.th.rotation.x, P.thigh, D); lg.kn.rotation.x = lerp(lg.kn.rotation.x, P.knee, D); lg.th.rotation.z = lerp(lg.th.rotation.z, 0.35 * lg.side, D); lg.ft.rotation.x = lerp(lg.ft.rotation.x, 0.55 - P.thigh - P.knee, D); }
       this.hips.position.y = lerp(this.hips.position.y, P.hipY, D);
       this.hips.position.x *= 1 - D; this.hips.position.z *= 1 - D;
       this.hips.rotation.z = lerp(this.hips.rotation.z, 0, D); this.hips.rotation.y = lerp(this.hips.rotation.y, 0, D);

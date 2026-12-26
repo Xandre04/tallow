@@ -1,6 +1,5 @@
 # Builds the Tallow Man in Blender and exports assets/models/tallow.glb: one continuous, smooth-skinned body.
 #   pip install bpy scikit-image scipy fast-simplification   then   python blender/tallow_man.py
-#   python blender/tallow_man.py --sculpt    only sculpt (writes /tmp/bl/high.npz, which preview.py --high can render)
 #
 # The figure: a starved, too-tall worker rendered down into his own candles. It has a real body under the wax:
 # collarbones, a rib cage hanging open over a hollow belly with an ember in it, a spine that stands out like
@@ -8,8 +7,8 @@
 # sealed under a slumped brow with a light behind it. The jaw hangs from strings of cheek. Half-burnt candles have
 # grown out of the scalp and shoulders, and their wax runs down over everything as hair, beard and torn sleeves.
 #
-# Pipeline: wax_sdf.py primitives -> signed distance field -> marching cubes (millions of triangles, painted per
-# vertex) -> decimated game mesh with smooth bone weights -> colour / normal / surface maps baked in Cycles -> glTF.
+# Pipeline: wax_sdf.py primitives -> signed distance field -> marching cubes -> decimated game mesh with smooth bone
+# weights. Every texel is then walked onto the field itself, which gives its normal, colour and surface -> glTF.
 # Axes are three.js: y up, +z the way it faces, +x its left. The rig numbers must match src/enemy/model.js.
 # Empties named flame_<bone>_<n> mark the wick flames.
 import os, sys
@@ -18,10 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from wax_sdf import Sculpt, Grid, noise, noise_at, V
 
 OUT = os.path.join(HERE, '..', 'assets', 'models', 'tallow.glb')
-CACHE = '/tmp/bl/high.npz'
 
 # ------------------------------------------------------------------ rig (bind pose: upright, arms straight down)
 HIP_Y, THIGH, SHIN, UPPER, FORE, CHEST_LEN, NECK_LEN, SH_X, HIP_X = 1.5, 0.76, 0.72, 0.74, 0.74, 0.92, 0.36, 0.235, 0.1
+ANKLE = 0.06                                                       # ankle joint above the sole
 HS = 1.24                                                          # the head is sculpted life-size, then enlarged: the face has to read across a dark room
 JAW = (0.0, 0.092 * HS, 0.0)                                            # hinge, from the head bone
 HIPS = V(0, HIP_Y, 0); CHEST = HIPS + V(0, 0.08, 0); NECK = CHEST + V(0, CHEST_LEN - 0.04, 0.03); HEAD = NECK + V(0, NECK_LEN, 0)
@@ -31,12 +30,14 @@ for s, n in ((1, 'P'), (-1, 'N')):
     BONES['upperArm_' + n] = ('chest', sh); BONES['forearm_' + n] = ('upperArm_' + n, sh - V(0, UPPER, 0))
     BONES['hand_' + n] = ('forearm_' + n, sh - V(0, UPPER + FORE, 0))
     BONES['thigh_' + n] = ('hips', th); BONES['shin_' + n] = ('thigh_' + n, th - V(0, THIGH, 0))
+    BONES['foot_' + n] = ('shin_' + n, th - V(0, THIGH + SHIN - ANKLE, 0))
 def pos(b): return BONES[b][1]
 
 S = Sculpt(1931); rng = S.rng
 FLAMES = []                                                        # (bone, bone-local point)
 GLOW = []                                                          # (point, radius, strength)
 DARK = []                                                          # (point, radius, strength) -> sooty hollows
+EYE = V(0.0325, 0.157, 0.0745); EYE_R = 0.0182                     # head-local, life-size
 FLESH = []                                                         # (point, radius, strength) -> raw, redder skin
 U = lambda a, b: float(rng.uniform(a, b))
 
@@ -47,9 +48,9 @@ def candle(bone, root, tip, r, wick=0.03, flame=True, lean=0.0):
     S.ball(b - d * 0.004, r * 1.12, k=0.006)                        # swollen rim
     S.ball(b + d * r * 1.05, r * 1.02, k=0.004, op='cut')           # the burnt-out cup
     b = b - d * r * 0.2; w = b + d * wick + V(U(-1, 1), 0, U(-1, 1)) * 0.006
-    S.path([b - d * 0.012, b + d * wick * 0.5, w], [0.0034, 0.003, 0.0026], k=0.002, mat='wick')
-    DARK.append((S.o + b, r * 1.5, 0.75)); GLOW.append((S.o + b - d * 0.004, r * 1.9, 0.3))
-    if flame: FLAMES.append((bone, w + d * 0.012))
+    S.path([b - d * 0.012, b + d * wick * 0.5, w], [0.0034, 0.003, 0.0024], k=0.002, mat='wick')
+    DARK.append((S.o + b, r * 1.25, 0.6)); GLOW.append((S.o + b - d * 0.004, r * 1.9, 0.38))
+    if flame: FLAMES.append((bone, w))
     for _ in range(3):                                              # wax spilt down its own side
         t = V(U(-1, 1), 0, U(-1, 1)); t = t - d * (t @ d); t /= np.linalg.norm(t) + 1e-6
         L = U(0.35, 1.0) * np.linalg.norm(b - a)
@@ -76,15 +77,24 @@ def head():
         S.path([(0.0155 * s, 0.131, 0.093), (0.0175 * s, 0.117, 0.09), (0.008 * s, 0.107, 0.095)], [0.0035, 0.004, 0.0035], k=0.006)
         DARK.append((S.o + V(0.008 * s, 0.121, 0.094), 0.013, 1.0))
     # --- sockets: deep
-    S.ell((0.0335, 0.158, 0.088), (0.0215, 0.0195, 0.03), rot=(0, 0.25, -0.12), k=0.008, op='cut')
+    S.ell((0.0335, 0.158, 0.09), (0.0245, 0.0225, 0.03), rot=(0, 0.25, -0.12), k=0.010, op='cut')
     S.ell((-0.034, 0.155, 0.088), (0.02, 0.019, 0.026), rot=(0, -0.25, 0.15), k=0.008, op='cut')
-    DARK.append((S.o + V(0.034, 0.158, 0.078), 0.029, 0.95)); DARK.append((S.o + V(-0.034, 0.152, 0.078), 0.026, 0.95))
-    # the eye that cannot close: a bare ball, thin wet rims, a bag of loose wax under it
-    S.ball((0.0325, 0.157, 0.0715), 0.0152, k=0.0015, mat='eye')
-    S.path([(0.0135, 0.155, 0.083), (0.023, 0.1705, 0.0885), (0.037, 0.173, 0.0855), (0.0505, 0.162, 0.073)], [0.0028, 0.0034, 0.0034, 0.003], k=0.005, mat='lid')
-    S.path([(0.0135, 0.155, 0.083), (0.022, 0.1425, 0.087), (0.036, 0.139, 0.0845), (0.0505, 0.150, 0.074), (0.0505, 0.162, 0.073)], [0.0028, 0.003, 0.0034, 0.003, 0.003], k=0.005, mat='lid')
-    for i, (y, z) in enumerate(((0.131, 0.0865), (0.123, 0.0845))):
-        S.path([(0.016, y + 0.006, z + 0.001), (0.033, y - 0.002, z), (0.053, y + 0.009, z - 0.017)], 0.0026, k=0.006)
+    DARK.append((S.o + V(0.034, 0.158, 0.072), 0.028, 0.6)); DARK.append((S.o + V(-0.034, 0.152, 0.078), 0.026, 0.95))
+    # the eye that cannot close: a bare ball standing out of its socket, a thin wet rim, bags of loose wax round it
+    S.ell(EYE + V(0, 0, -0.008), (0.0185, 0.0175, 0.012), k=0.006)
+    look = V(0.12, -0.02, 1); look /= np.linalg.norm(look); ex = np.cross(V(0, 1, 0), look); ex /= np.linalg.norm(ex); ey = np.cross(look, ex)
+    def ring(open_, rad, push=0.0):
+        P = []
+        for i in range(13):
+            f = i / 12 * 2 * np.pi; a = open_ * (1 + 0.16 * abs(np.cos(f)) - 0.05 * max(0, np.sin(f)))
+            P.append(EYE + (look * np.cos(a) + (ex * np.cos(f) + ey * np.sin(f)) * np.sin(a)) * (EYE_R + rad * 0.45 + push))
+        return P
+    S.ball(EYE, EYE_R, k=0.0015, mat='eye')
+    S.path(ring(1.36, 0.0062, 0.0015), 0.0062, k=0.011)
+    S.path(ring(1.12, 0.0026), 0.0026, k=0.0035, mat='lid')
+    for i, (y, z, w_) in enumerate(((0.1305, 0.0885, 0.0030), (0.1225, 0.0865, 0.0024))):
+        S.path([(0.014, y + 0.008, z + 0.001), (0.024, y + 0.001, z + 0.001), (0.036, y - 0.001, z - 0.002), (0.054, y + 0.010, z - 0.019)], [w_ * 0.6, w_, w_, w_ * 0.5], k=0.009)
+    S.ell((-0.034, 0.152, 0.052), (0.026, 0.026, 0.016), k=0.006)
     # the other eye: the brow has run down over it and set; a slit is left, and something is lit behind it
     S.ell((-0.036, 0.166, 0.0795), (0.024, 0.017, 0.0135), rot=(0.25, -0.2, 0.25), k=0.012)
     for x, l, r in ((-0.021, 0.052, 0.0036), (-0.030, 0.075, 0.0046), (-0.040, 0.055, 0.0052), (-0.049, 0.09, 0.0046), (-0.058, 0.06, 0.004)):
@@ -93,17 +103,25 @@ def head():
     S.path([(-0.024, 0.1445, 0.0905), (-0.034, 0.1425, 0.088), (-0.046, 0.147, 0.080)], [0.0025, 0.0036, 0.002], k=0.003, op='cut')
     GLOW.append((S.o + V(-0.034, 0.143, 0.083), 0.0125, 1.0))
     # --- old skin: forehead furrows, frown, folds from the nose, crow's feet
-    for i, y in enumerate((0.206, 0.217, 0.229)):
-        S.path([(-0.05, y - 0.006, 0.0745), (-0.02, y + U(-.002, .003), 0.0915), (0.012, y - 0.001, 0.0925), (0.05, y - 0.005, 0.0745)], 0.0026, k=0.009, op='cut')
+    for y, x0, x1, dp in ((0.2055, -0.047, 0.03, 0.8), (0.2165, -0.03, 0.052, 0.9), (0.2275, -0.05, 0.036, 0.7)):
+        xs = np.linspace(x0, x1, 7); ph = U(0, 6); P = [on_front(x, y + 0.0022 * np.sin(x * 95 + ph) - 0.9 * x * x, 0.0012) for x in xs]
+        S.path(P, np.array([0.2, 0.75, 1, 1, 0.9, 0.7, 0.2]) * 0.0015 * dp, k=0.010, op='cut')
     for s in (1, -1):
-        for j in range(4): S.path([(0.057 * s, 0.157 - j * 0.006, 0.066), (0.071 * s, 0.163 - j * 0.013, 0.044)], 0.0014, k=0.005, op='cut')
         S.path([(0.0195 * s, 0.119, 0.092), (0.034 * s, 0.098, 0.084), (0.0415 * s, 0.062, 0.07), (0.041 * s, 0.03, 0.062)], [0.0025, 0.003, 0.003, 0.002], k=0.010, op='cut')
     # --- the mouth: a long hole. Hard palate, throat, then teeth
     S.ell((0, 0.02, 0.012), (0.04, 0.075, 0.042), k=0.02)           # back of the throat wall
     S.path([(0.0, 0.085, -0.01), (0, 0.0, -0.012), (0, -0.08, -0.02)], [0.042, 0.036, 0.034], k=0.03, bone='head')
-    S.ell((0, 0.019, 0.078), (0.0305, 0.054, 0.05), k=0.008, op='cut')
-    S.ell((0, 0.02, 0.042), (0.019, 0.032, 0.03), k=0.008, op='cut')
-    DARK.append((S.o + V(0, 0.022, 0.045), 0.05, 1.0)); DARK.append((S.o + V(0, 0.0, 0.015), 0.062, 1.0)); GLOW.append((S.o + V(0, -0.022, 0.012), 0.034, 0.6))
+    S.ell((0, 0.019, 0.078), (0.0305, 0.054, 0.05), k=0.008, op='cut', mat='throat')
+    S.path([(0, 0.03, 0.05), (0, 0.022, 0.018), (0, -0.012, -0.010), (0, -0.075, -0.02)], [0.0265, 0.0245, 0.0195, 0.014], k=0.010, op='cut', mat='throat')
+    GLOW.append((S.o + V(0, -0.055, -0.012), 0.032, 0.75))
+    for i, z in enumerate((0.071, 0.062, 0.053, 0.044)):            # ridges of the palate
+        w_ = 0.021 - 0.001 * i; S.path([(-w_, 0.053, z - 0.004), (-w_ * 0.5, 0.0655 - i * 0.0022, z + 0.001), (0, 0.0685 - i * 0.0026, z - 0.001), (w_ * 0.5, 0.0655 - i * 0.0022, z + 0.001), (w_, 0.053, z - 0.004)], [0.0014, 0.0024, 0.002, 0.0024, 0.0014], k=0.004, mat='throat')
+    for y, z, rr in ((0.012, 0.004, 0.0215), (0.0, -0.002, 0.0195), (-0.013, -0.007, 0.018), (-0.027, -0.011, 0.0165)):        # rings down the gullet
+        S.path([(rr * np.cos(f), y + 0.5 * rr * np.sin(f), z - 0.55 * rr * np.sin(f) - 0.003) for f in np.linspace(0, 2 * np.pi, 11)], 0.0012 + 0.0008 * np.sin(np.arange(11) * 2.1 + y * 400), k=0.012, mat='throat')
+    for s in (1, -1): S.path([(0.0215 * s, -0.008, 0.032), (0.0225 * s, 0.022, 0.031), (0.015 * s, 0.045, 0.027), (0, 0.053, 0.025)], [0.0055, 0.004, 0.0042, 0.0045], k=0.007, mat='throat')      # the arch
+    S.path([(0, 0.054, 0.0255), (0.0008, 0.042, 0.027), (0.0012, 0.032, 0.0285)], [0.0042, 0.0034, 0.0048], k=0.004, mat='throat')                                                     # and what hangs from it
+    for x, z0, y1, x1 in ((-0.012, 0.045, -0.012, -0.015), (0.008, 0.038, -0.01, 0.012), (0.017, 0.052, 0.012, 0.0215)):                                          # threads of spit and tallow
+        S.path([(x, 0.066, z0), ((x + x1) / 2, (0.066 + y1) / 2, z0 - 0.002), (x1, y1, z0 - 0.004)], [0.0024, 0.0009, 0.002], k=0.003, bone='cheek', mat='throat')
     # cheeks: skin sucked in between cheekbone and jaw, already torn into strings at the front
     for s in (1, -1):
         S.path([(0.064 * s, 0.13, 0.02), (0.050 * s, 0.07, 0.012), (0.050 * s, -0.005, 0.012)], [0.009, 0.007, 0.009], k=0.02, bone='cheek')
@@ -124,7 +142,9 @@ def head():
         S.ell((0.03 * s, -0.045, 0.028), (0.013, 0.007, 0.03), rot=(0.4, 0, 0), k=0.01, op='cut')
     S.ell((0, -0.055, 0.076), (0.0155, 0.012, 0.0115), k=0.012)      # chin
     S.ell((0, -0.036, 0.035), (0.034, 0.012, 0.035), rot=(-0.35, 0, 0), k=0.014)                 # floor of the mouth
-    S.path([(0, -0.03, 0.015), (0.002, -0.014, 0.036), (0.001, -0.011, 0.056), (-0.002, -0.016, 0.067)], [0.012, 0.0125, 0.011, 0.007], k=0.007, mat='tongue')
+    S.path([(0, -0.034, 0.012), (0.003, -0.014, 0.032), (0.004, -0.006, 0.05), (0.001, -0.0085, 0.066)], [0.012, 0.0145, 0.0135, 0.0085], k=0.007, mat='tongue')
+    S.path([(0.003, -0.001, 0.03), (0.0042, 0.0075, 0.049), (0.0015, -0.0005, 0.067)], [0.002, 0.0024, 0.0014], k=0.005, op='cut')      # its groove
+    for i in range(16): S.ball((U(-0.009, 0.013), 0.004 - U(0, 0.006), U(0.026, 0.06)), U(0.0012, 0.0022), k=0.003, mat='tongue')
     S.path([(-0.034, 0.0, 0.06), (-0.021, -0.013, 0.077), (0, -0.0185, 0.086), (0.021, -0.013, 0.077), (0.034, 0.0, 0.06)], [0.002, 0.0036, 0.0028, 0.0034, 0.002], k=0.012, mat='lip')
     S.path([(-0.026, -0.007, 0.06), (0, -0.0125, 0.0765), (0.026, -0.007, 0.06)], [0.0058, 0.0064, 0.0058], k=0.005, mat='gum')
     teeth(-1)
@@ -142,7 +162,7 @@ def head():
     # --- candles in the scalp, tall ones at the back, and the wax that ran from them: forelocks, long wet hair behind
     S.bone = 'head'
     for (x, y, z, dx, dz, L, r, fl) in ((0.018, 0.305, 0.004, 0.10, 0.06, 0.042, 0.0185, 1), (-0.043, 0.29, 0.0, -0.28, 0.02, 0.066, 0.0105, 1), (0.054, 0.28, -0.012, 0.42, 0.0, 0.085, 0.012, 1),
-                                       (-0.012, 0.304, -0.05, -0.12, -0.18, 0.13, 0.0165, 1), (0.034, 0.292, -0.07, 0.25, -0.35, 0.05, 0.0125, 1), (-0.062, 0.25, -0.05, -0.75, -0.15, 0.045, 0.0135, 1),
+                                       (-0.012, 0.304, -0.05, -0.10, -0.12, 0.15, 0.0165, 1), (0.034, 0.292, -0.07, 0.25, -0.35, 0.075, 0.0125, 1), (-0.062, 0.25, -0.05, -0.75, -0.15, 0.045, 0.0135, 1),
                                        (0.07, 0.235, -0.055, 0.85, -0.15, 0.03, 0.0115, 0), (-0.028, 0.27, -0.095, -0.2, -0.75, 0.085, 0.0105, 1)):
         d = V(dx, 1, dz); d /= np.linalg.norm(d); root = V(x, y, z)
         candle('head', root, root + d * L, r, wick=0.022, flame=bool(fl))
@@ -155,9 +175,32 @@ def head():
             yy = np.clip((y - 0.215) / 0.098, -1, 1); w = np.sqrt(max(0, 1 - yy * yy)) if y > 0.215 else 1.0
             w = max(w, 0.45); P.append((s_ * 0.0795 * w * (1.0 if y > 0.12 else 1.0 - (0.12 - y) * 0.9), y, -0.022 + c * 0.1 * w))
         r = U(0.0035, 0.0075); S.path(P, [r * 0.7, r, r * 0.9, r * 0.75, r * 0.95], k=0.010); S.ball(P[-1], r * 1.2, k=0.005)
-    for (x, l, r) in ((0.012, 0.04, 0.0055), (0.026, 0.063, 0.005), (-0.012, 0.055, 0.0065), (0.051, 0.075, 0.006), (-0.052, 0.05, 0.006)):   # runs down the forehead
-        z = 0.086 - max(0, abs(x) - 0.012) * 0.55
-        S.path([(x * 0.85, 0.288, z - 0.035), (x, 0.262, z - 0.008), (x, 0.262 - l * 0.6, z + 0.0035), (x * 1.02, 0.262 - l, z + 0.004)], [r, r * 0.9, r * 0.8, r * 1.25], k=0.009)
+    for (x, y0, l, r, dr) in ((0.013, 0.286, 0.066, 0.0052, 0.003), (0.030, 0.279, 0.05, 0.0042, 0.004), (-0.013, 0.288, 0.105, 0.0062, -0.004), (-0.028, 0.281, 0.078, 0.0050, -0.002), (-0.043, 0.272, 0.10, 0.0060, -0.004),
+                              (0.05, 0.268, 0.088, 0.0052, 0.007), (0.003, 0.28, 0.03, 0.0036, 0.0), (0.0615, 0.20, 0.10, 0.0046, 0.0), (-0.058, 0.215, 0.12, 0.0056, 0.002), (0.045, 0.125, 0.06, 0.0036, -0.002), (-0.018, 0.105, 0.03, 0.003, 0.0)):
+        face_run(x, y0, l, r, dr)
+
+def depth(P):
+    """The surface so far, sampled at a few points (same blending as Grid)."""
+    P = np.atleast_2d(np.asarray(P, np.float32)); D = np.full(len(P), 0.08, np.float32)
+    for p in S.prims:
+        lo, hi = p.bounds(p.k + 0.012); i = np.nonzero(((P > lo) & (P < hi)).all(1))[0]
+        if not len(i): continue
+        d = p.dist(P[i, 0], P[i, 1], P[i, 2]); k = max(p.k, 1e-5)
+        if p.op == 'add': h = np.maximum(k - np.abs(D[i] - d), 0) / k; D[i] = np.minimum(D[i], d) - h * h * k * 0.25
+        else: h = np.maximum(k - np.abs(D[i] + d), 0) / k; D[i] = np.maximum(D[i], -d) + h * h * k * 0.25
+    return D
+
+def on_front(x, y, out=0.0):
+    """The point of the face straight ahead of (x, y), head-local, pushed `out` in front of the skin."""
+    z = np.linspace(0.14, -0.03, 171); d = depth(np.stack([np.full_like(z, x), np.full_like(z, y), z], 1) + S.o); i = int(np.argmax(d < 0))
+    return V(x, y, (z[i] if d[i] < 0 else 0.0) + out)
+
+def face_run(x, y0, L, r, drift=0.0, bulb=1.5):
+    """Wax that ran down the face and set: wide and flat where it starts, a heavy bead at the end."""
+    n = max(4, int(L / 0.011)); P = [on_front(x + drift * (i / n) + 0.0012 * np.sin(i * 1.7 + x * 300), y0 - L * i / n, -r * 0.25) for i in range(n + 1)]
+    for i in range(1, n + 1):                                       # it bridges small hollows instead of diving into them
+        P[i][2] = max(P[i][2], P[i - 1][2] - 0.0065)
+    t = np.linspace(0, 1, n + 1); S.path(P, r * (0.75 + 0.3 * np.sin(t * 9 + x * 200) * 0.4 + 0.15 * t), k=0.010); S.ell(P[-1] + V(0, 0.001, 0.0006), (r * bulb * 0.95, r * bulb * 1.45, r * bulb * 0.9), k=0.008)
 
 def teeth(up):
     """Human teeth, too long because the gums have gone; crooked, some broken or missing."""
@@ -265,11 +308,11 @@ def arms():
         for i in range(5):                                                                          # torn sleeves: loose strings off the elbow and forearm
             y = -U(0.0, 0.45); x = U(-0.02, 0.02); z = -0.02 - U(0, 0.01); L = U(0.08, 0.22); r = U(0.0035, 0.006)
             S.path([(x, y, z), (x * 1.3, y - L * 0.3, z - 0.014), (x * 1.4, y - L, z - 0.017)], [r * 1.9, r * 0.8, r * 0.8], k=0.012); S.ball((x * 1.4, y - L, z - 0.017), r * 1.35, k=0.004)
-        for bone, top, ln, cnt in (('upperArm_', -0.1, UPPER - 0.14, 13), ('forearm_', -0.05, FORE - 0.12, 12)):       # icicles on the underside: they point down once the arm is raised
+        for bone, top, ln, cnt in (('upperArm_', -0.1, UPPER - 0.16, 8), ('forearm_', -0.05, FORE - 0.16, 8)):       # icicles on the underside: they point down once the arm is raised
             S.at(pos(bone + n), bone + n)
             for i in range(cnt):
-                y = top - ln * (i + U(0, 1)) / cnt; x = U(-0.014, 0.014); L = U(0.025, 0.085); r = U(0.004, 0.0075)
-                S.path([(x, y + 0.02, -0.012), (x * 1.1, y - L * 0.25, -0.03 - L * 0.35), (x * 1.2, y - L * 0.75, -0.032 - L * 0.62)], [r * 2.0, r, r * 0.45], k=0.018)
+                y = top - ln * (i + U(0, 1)) / cnt; x = U(-0.014, 0.014); L = U(0.03, 0.07) if i % 3 else U(0.08, 0.13); r = U(0.0045, 0.0075)
+                e = (x * 1.25, y - L * 0.95, -0.030 - L * 0.30); S.path([(x, y + 0.035, -0.010), (x * 1.05, y, -0.022), (x * 1.15, y - L * 0.45, -0.029 - L * 0.16), e], [r * 1.7, r * 1.45, r * 0.72, r * 0.8], k=0.02); S.ell(e, (r * 1.15, r * 1.7, r * 1.15), k=0.006)
         hand(s, n)
 
 def hand(s, n):
@@ -315,17 +358,24 @@ def legs():
         S.path([(0, -0.045, 0.03), (0.002 * s, -0.25, 0.021), (0.002 * s, -SHIN + 0.09, 0.012)], [0.011, 0.0085, 0.008], k=0.009)      # shin bone, right under the skin
         S.path([(0.012 * s, -0.03, -0.024), (0.010 * s, -0.17, -0.034), (0.002, -0.36, -0.022), (0, -SHIN + 0.07, -0.03)], [0.012, 0.022, 0.008, 0.006], k=0.014)
         S.path([(-0.012 * s, -0.03, -0.022), (-0.013 * s, -0.2, -0.026), (0, -0.4, -0.018)], [0.011, 0.018, 0.006], k=0.014)
-        for q in (1, -1): S.ball((0.0245 * q, -SHIN + 0.068, -0.004), 0.0145, k=0.012)                # ankles
-        S.path([(0, -SHIN + 0.06, -0.03), (0, -SHIN + 0.022, -0.045)], [0.016, 0.0225], k=0.016)      # heel
-        S.path([(0, -SHIN + 0.055, 0.005), (0.002 * s, -SHIN + 0.034, 0.075), (0.004 * s, -SHIN + 0.015, 0.135)], [0.023, 0.02, 0.0155], k=0.02)
-        for f in range(5):                                                                          # long splayed foot
-            q = (f - 2) * s; x = 0.0165 * q; zt = 0.15 - abs(f - 1.3) * 0.006
-            S.path([(x * 0.5, -SHIN + 0.05, 0.03), (x * 0.95, -SHIN + 0.033, 0.09), (x * 1.15, -SHIN + 0.016, zt)], [0.006, 0.0062, 0.0105], k=0.009)
-            L = 0.07 - f * 0.005 if s > 0 else 0.066 - abs(f - 1) * 0.005
-            S.path([(x * 1.15, -SHIN + 0.016, zt), (x * 1.35, -SHIN + 0.027, zt + L * 0.5), (x * 1.5, -SHIN + 0.011, zt + L)], [0.0098, 0.0078, 0.0085], k=0.006)
-            S.path([(x * 1.5, -SHIN + 0.014, zt + L), (x * 1.58, -SHIN + 0.013, zt + L + 0.018), (x * 1.62, -SHIN + 0.004, zt + L + 0.031)], [0.0062, 0.0046, 0.001], k=0.002, mat='nail')
-        for i in range(9):                                                                          # the wax it stands in
-            a = U(0, 6.28); S.ell((np.cos(a) * 0.034, -SHIN + 0.007, 0.04 + np.sin(a) * 0.09), (U(.018, .034), U(.006, .012), U(.02, .035)), k=0.02)
+        S.path([(0.004 * s, -0.42, -0.02), (0.002, -SHIN + 0.11, -0.026), (0, -SHIN + 0.045, -0.042)], [0.006, 0.0065, 0.010], k=0.010)      # heel cord
+        for q in (1, -1): S.ball((0.0215 * q, -SHIN + ANKLE + 0.012 + 0.004 * q * s, -0.004), 0.0135, k=0.014)                # ankles
+        S.bone = 'foot_' + n                                                                                             # everything below turns on the ankle and stands flat
+        S.ball((0, -SHIN + ANKLE, -0.002), 0.024, k=0.014)
+        S.path([(0, -SHIN + 0.05, -0.014), (0, -SHIN + 0.024, -0.036)], [0.021, 0.0215], k=0.018)         # heel
+        S.path([(0, -SHIN + 0.058, 0.004), (0.003 * s, -SHIN + 0.044, 0.055), (0.004 * s, -SHIN + 0.022, 0.12)], [0.024, 0.0205, 0.015], k=0.02)      # high bony instep
+        S.path([(-0.012 * s, -SHIN + 0.02, 0.0), (-0.016 * s, -SHIN + 0.026, 0.06), (-0.018 * s, -SHIN + 0.016, 0.13)], [0.014, 0.0095, 0.013], k=0.018)
+        S.path([(0.014 * s, -SHIN + 0.016, -0.01), (0.021 * s, -SHIN + 0.013, 0.06), (0.024 * s, -SHIN + 0.013, 0.12)], [0.014, 0.0115, 0.0105], k=0.018)
+        for f in range(5):                                                                          # long splayed toes; f = 0 is the big one
+            q = (f - 2) * s; x = 0.0165 * q; zt = 0.15 - abs(f - 1.3) * 0.006 - (0.012 if f == 4 else 0); b = 1.3 if f == 0 else 1.0
+            S.path([(x * 0.4, -SHIN + 0.062, 0.02), (x * 0.8, -SHIN + 0.047, 0.075), (x * 1.15, -SHIN + 0.0165 * min(b, 1.15), zt)], [0.0042, 0.0045, 0.0098 * b], k=0.008)     # cords over the instep
+            L = 0.074 - f * 0.006 if s > 0 else 0.07 - abs(f - 1) * 0.006
+            S.path([(x * 1.15, -SHIN + 0.0165, zt), (x * 1.38, -SHIN + 0.029, zt + L * 0.48), (x * 1.55, -SHIN + 0.0115, zt + L)], [0.0098 * b, 0.0074 * b, 0.0086 * b], k=0.006)
+            S.ball((x * 1.38, -SHIN + 0.029, zt + L * 0.48), 0.0084 * b, k=0.006)
+            S.path([(x * 1.55, -SHIN + 0.0155, zt + L), (x * 1.62, -SHIN + 0.0155, zt + L + 0.018), (x * 1.66, -SHIN + 0.0045, zt + L + 0.033)], [0.0064 * b, 0.0046 * b, 0.001], k=0.002, mat='nail')
+        for i in range(10):                                                                         # the wax it stands in
+            a = U(0, 6.28); S.ell((np.cos(a) * 0.032, -SHIN + 0.008, 0.035 + np.sin(a) * 0.075), (U(.014, .026), U(.006, .009), U(.018, .03)), k=0.018)
+        S.bone = 'shin_' + n
 
 def pressed_face(c, nrm, sc, bone, roll=0.0, glow=0.5):
     """One of the others: a screaming face pushing out of the wax from inside. About 2.4 x sc tall."""
@@ -385,13 +435,16 @@ def mantle():
         P = [(x0 * 0.72, y0 + 0.008, z0 * 0.72), (x0 * 1.0, y0 - 0.055, z0 * 1.12), (x0 * w * 1.02, y0 - 0.055 - L * 0.45, z0 * 1.18 - 0.004), (x0 * w * 0.98, y0 - 0.055 - L, z0 * 1.12 - 0.012)]
         S.path(P, [r * 1.3, r * 1.25, r * 0.85, r * 0.55], k=0.019); S.ball(P[-1], r * 0.85, k=0.007)
 
-def runs(coarse, count):
+def group(p): return 'arm' if p.bone.startswith(('upperArm', 'forearm', 'hand')) else 'leg' if p.bone.startswith(('thigh', 'shin', 'foot')) else 'rest'
+
+def runs(fields, count):
     """Wax that ran down the finished body: pick a spot, follow the surface downward, hang free where it falls away."""
     ps = [p for p in S.prims if p.op == 'add' and p.kind != 'ell' and p.mat == 'wax']
     S.at((0, 0, 0), 'chest'); done = 0; tries = 0
     while done < count and tries < count * 30:
         tries += 1; q = ps[rng.integers(len(ps))]; a = q.a if q.kind == 'cap' else q.a[rng.integers(len(q.a))]
-        if q.bone in ('cheek', 'jaw', 'head') or 'hand' in q.bone or a[1] < 0.25: continue
+        if q.bone in ('cheek', 'jaw', 'head') or 'hand' in q.bone or 'foot' in q.bone or a[1] < 0.25: continue
+        coarse = fields[group(q)]
         d = V(U(-1, 1), U(-0.2, 0.6), U(-1, 1)); p = a + d / np.linalg.norm(d) * 0.05
         for _ in range(8): p = p - coarse.normal(p[None])[0] * coarse.sample(p[None])[0]
         if abs(coarse.sample(p[None])[0]) > 0.004: continue
@@ -402,7 +455,8 @@ def runs(coarse, count):
             else: free += st
             P.append(p.copy())
             if free > 0.075: break
-        if p[1] < 0.06: continue
+        if p[1] < 0.12: continue
+        if group(q) != 'rest' and min(np.abs(fields[k].sample(np.array(P))).min() for k in ('arm', 'leg') if k != group(q)) < 0.012: continue      # not where the hand rests on the thigh
         R = np.linspace(r * 0.7, r * 0.85, len(P)); S.path(P, R, k=0.008, bone=q.bone, smooth=1); S.ball(P[-1], r * 1.35, k=0.006, bone=q.bone); done += 1
 
 def big_head():
@@ -418,110 +472,167 @@ def big_head():
 
 def sculpt():
     torso(); arms(); legs(); others(); mantle(); skirt(); big_head()
-    coarse = Grid((-0.4, -0.02, -0.3), (0.4, 2.62, 0.3), 0.007).run([p for p in S.prims if p.bone not in ('head', 'jaw', 'cheek')])
-    runs(coarse, 150)
+    fields = {k: Grid((-0.4, -0.02, -0.3), (0.4, 2.62, 0.3), 0.007).run([p for p in S.prims if p.bone not in ('head', 'jaw', 'cheek') and group(p) == k]) for k in ('arm', 'leg', 'rest')}
+    runs(fields, 260)
 
 # ================================================================== MESH + PAINT
 CUT = float(HEAD[1]) - 0.24                                         # the head is meshed finer above this plane, the hands below their wrists
 def chunk(name):
     w = pos('hand_P')[1] - 0.0
     if name == 'body': g = Grid((-0.4, -0.02, -0.3), (0.4, CUT + 0.045, 0.32), 0.0028)
-    elif name == 'head': g = Grid((-0.175, CUT - 0.045, -0.235), (0.175, HEAD[1] + 0.56, 0.23), 0.0017)
+    elif name == 'head': g = Grid((-0.175, CUT - 0.045, -0.235), (0.175, HEAD[1] + 0.6, 0.23), 0.0013)
     else: c = pos(name); g = Grid((c[0] - 0.13, w - 0.52, -0.1), (c[0] + 0.13, w + 0.045, 0.28), 0.0016)
     # the arms hang close to the ribs, cape and thighs: below the shoulder they are kept apart by a thin slot, or the
     # wax would fuse and stretch into sheets when they move
-    group = lambda p: 'arm' if p.bone.startswith(('upperArm', 'forearm', 'hand')) else 'leg' if p.bone.startswith(('thigh', 'shin')) else 'rest'
     def apart(D, name_, top, bottom):
-        A = Grid(g.lo, g.lo + (g.n - 1) * g.res, g.res); A.n = g.n; A.ax = g.ax; A.D = np.full(g.n, 0.08, np.float32); A = A.run([p for p in S.prims if group(p) == name_ and not (p.bone.startswith('hand') and p.bounds(0)[1][1] < w)]).D
+        A = Grid(g.lo, g.lo + (g.n - 1) * g.res, g.res); A.n = g.n; A.ax = g.ax; A.D = np.full(g.n, 0.08, np.float32); A = A.run([p for p in solid if group(p) == name_ and not (p.bone.startswith('hand') and p.bounds(0)[1][1] < w)]).D
         k = 0.035; h = np.maximum(k - np.abs(D - A), 0) / k; m = np.minimum(D, A); j = m - h * h * k * 0.25
         return j + (np.maximum(m, 0.004 - np.abs(D - A) * 0.5) - j) * sm(top, bottom, g.ax[1][None, :, None])
-    if name == 'head': g.run(S.prims)
-    elif name != 'body': g.run([p for p in S.prims if group(p) == 'arm'])                            # the hands hang against the thighs: never mix them
+    solid = [p for p in S.prims if p.mat not in ('eye', 'wick')]                                      # those two are added as clean meshes
+    if name == 'head': g.run(solid)
+    elif name != 'body': g.run([p for p in solid if group(p) == 'arm'])                            # the hands hang against the thighs: never mix them
     else:
-        g.run([p for p in S.prims if group(p) == 'rest'])
+        g.run([p for p in solid if group(p) == 'rest'])
         g.D = apart(g.D, 'leg', HIPS[1] - 0.09, HIPS[1] - 0.16); g.D = apart(g.D, 'arm', pos('upperArm_P')[1] - 0.045, pos('upperArm_P')[1] - 0.12)
     amp = 0.55 if name in ('head', 'hand_P', 'hand_N') else 1.0                                    # hand-made unevenness
     g.D += noise(g.ax, 0.05, 1, 2.0) * 0.0024 * amp + noise(g.ax, 0.017, 2, 1.8) * 0.0011 * amp + noise(g.ax, 0.0065, 3, 2.2) * 0.00042
     v, f = g.mesh(); arm = np.abs(v[:, 0]) > pos('hand_P')[0] - 0.075; y = v[:, 1]                  # each piece keeps its side of the cut
     keep = (y < CUT + 0.003) & ~(arm & (y < w - 0.003)) if name == 'body' else y > CUT - 0.003 if name == 'head' else y < w + 0.003
     f = f[keep[f].all(1)]; used = np.unique(f); idx = np.zeros(len(v), np.int32); idx[used] = np.arange(len(used)); f = idx[f]; v = v[used]
-    return v, f, *paint(g, v)
+    np.save(f'{TMP}/{name}.npy', g.D); return name, v, f, (g.lo, g.res, g.n, g.ax)
+
+def field(name, head):
+    g = Grid.__new__(Grid); g.lo, g.res, g.n, g.ax = head; g.D = np.load(f'{TMP}/{name}.npy', mmap_mode='r'); return g
+
+def texels(job):
+    """Colour, surface and world normal of the points of one map tile: slide each onto the sculpt, then look at it there."""
+    name, head, P, n0 = job
+    if name in CHUNKS:
+        g = field(name, head); Q = P.copy()
+        for _ in range(5): Q -= g.normal(Q) * np.clip(g.sample(Q), -0.004, 0.004)[:, None]
+        far = np.linalg.norm(Q - P, axis=1) > 0.012; Q[far] = P[far]
+        n = g.normal(Q, g.res * 1.1); n[far] = n0[far]
+        for cell, amt in ((0.0011, 0.05), (0.0034, 0.075)):                                         # pores and fine creases, too small for the sculpt
+            e = cell * 0.4; b = np.stack([noise_at(Q + V(*(e * (k == a) for k in range(3))), cell, 41) - noise_at(Q - V(*(e * (k == a) for k in range(3))), cell, 41) for a in range(3)], 1); n -= amt * (b - n * (b * n).sum(1, keepdims=True))
+        out = paint(g, Q)
+    else:                                                                                           # the eye and the wicks are baked from finer copies of themselves
+        from scipy.spatial import cKDTree
+        k, v, f, _ = next(e for e in extras(True) if e[0] == name); a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; fn = np.cross(b - a, c - a); vn = np.zeros_like(v)
+        for q in range(3): np.add.at(vn, f[:, q], fn)
+        d, i = cKDTree(v).query(P, k=4); w = 1 / (d + 1e-6); w = (w / w.sum(1, keepdims=True))[..., None]; Q = (v[i] * w).sum(1).astype(np.float32); n = (vn[i] / (np.linalg.norm(vn[i], axis=2, keepdims=True) + 1e-12) * w).sum(1)
+        part = ([p for p in S.prims if p.mat == 'eye'] + [p for p in S.prims if p.mat == 'wick'])[0 if name == 'eye' else 1 + int(name[4:])]
+        n *= np.sign((n * n0).sum(1).mean()); out = paint(field('head', head), Q, part)
+    return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), *out
+
+def tube(P, r, sides):
+    """Open-bottomed tube along P with a pointed end."""
+    P = np.asarray(P, np.float32); n = len(P); v, f = [], []
+    for i in range(n):
+        d = P[min(i + 1, n - 1)] - P[max(i - 1, 0)]; d = d / np.linalg.norm(d); a = np.cross(d, V(0.3, 0.1, 1)); a /= np.linalg.norm(a); b = np.cross(d, a)
+        v += [P[i] + (a * np.cos(t) + b * np.sin(t)) * r[i] for t in np.arange(sides) / sides * 2 * np.pi]
+        if i: f += [t for j in range(sides) for q, w in [((i - 1) * sides, i * sides)] for t in ((q + j, q + (j + 1) % sides, w + j), (q + (j + 1) % sides, w + (j + 1) % sides, w + j))]
+    v.append(P[-1] + (P[-1] - P[-2]) / np.linalg.norm(P[-1] - P[-2]) * r[-1]); f += [((n - 1) * sides + j, (n - 1) * sides + (j + 1) % sides, len(v) - 1) for j in range(sides)]
+    return np.array(v, np.float32), np.array(f, np.int32)
+
+def eyeball(rings, sides):
+    """The front of the bare eye, with the cornea standing a little proud. Poles along the way it looks."""
+    c = HEAD + EYE * HS; look = LOOK / np.linalg.norm(LOOK); a = np.cross(V(0, 1, 0), look); a /= np.linalg.norm(a); b = np.cross(look, a); v = [c + look * EYE_R * HS * 1.075]; f = []
+    for i in range(1, rings + 1):
+        t = i / rings * 1.75; R = EYE_R * HS * (1 + 0.075 * np.exp(-(t / 0.42) ** 4))
+        v += [c + (look * np.cos(t) + (a * np.cos(q) + b * np.sin(q)) * np.sin(t)) * R for q in np.arange(sides) / sides * 2 * np.pi]
+        for j in range(sides):
+            k = (j + 1) % sides; w = 1 + (i - 1) * sides
+            f += [(0, w + j, w + k)] if i == 1 else [(w - sides + j, w + j, w + k), (w - sides + j, w + k, w - sides + k)]
+    return np.array(v, np.float32), np.array(f, np.int32)
+LOOK = V(-0.1, -0.06, 1)                                            # it looks slightly down, at you
+
+def extras(fine):
+    """Parts too small and too clean for the wax: the eye, and every wick (mesh, bone). `fine` = for baking from."""
+    yield 'eye', *(eyeball(60, 96) if fine else eyeball(11, 22)), 'head'
+    for i, p in enumerate(q for q in S.prims if q.mat == 'wick'): yield f'wick{i}', *tube(p.a[::1 if fine else 3], p.ra[::1 if fine else 3], 16 if fine else 5), p.bone
 
 def lin(c): c = np.asarray(c, dtype=np.float32); return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
-def paint(g, P):
-    """Per-vertex colour (linear), roughness and ember glow of the detailed mesh."""
+def paint(g, P, only=None):
+    """Per-vertex colour (linear), roughness, ember glow, eyeshine and thinness of the detailed mesh. only: the one part P belongs to."""
     n = g.normal(P); mix = lambda a, b, t: a + (b - a) * t[:, None]
     ao = np.ones(len(P), dtype=np.float32)
     for d, w in ((0.004, 0.3), (0.011, 0.35), (0.028, 0.4)): ao -= w * np.clip(1 - g.sample(P + n * d) / d, 0, 1)     # occlusion from the field itself
+    if only: ao[:] = 1
     ridge = np.clip(-g.sample(P - n * 0.0045) / 0.0045, 0, 1.0); thin = 1 - np.clip(-g.sample(P - n * 0.012) / 0.011, 0, 1)
     N = lambda cell, seed, st=1.0: noise_at(P, cell, seed, st).astype(np.float32)
     c = np.tile(lin((0.66, 0.585, 0.44)), (len(P), 1)).astype(np.float32)
     c = mix(c, lin((0.72, 0.65, 0.53)), sm(-0.1, 0.7, N(0.11, 11)))                                 # pale fat
     c = mix(c, lin((0.53, 0.40, 0.21)), sm(0.05, 0.8, N(0.075, 12, 1.7)) * 0.75)                    # rancid yellow
     c = mix(c, lin((0.37, 0.36, 0.30)), sm(0.1, 0.8, N(0.06, 13)) * 0.7)                            # dead grey
-    c = mix(c, lin((0.42, 0.20, 0.17)), sm(0.25, 0.85, N(0.045, 14)) * 0.55)                        # bruises
-    v1 = np.abs(N(0.028, 15, 1.6) + 0.45 * N(0.012, 16)); c = mix(c, lin((0.30, 0.15, 0.17)), (1 - sm(0.0, 0.075, v1)) * 0.55)      # veins under the skin
+    c = mix(c, lin((0.46, 0.25, 0.20)), sm(0.3, 0.9, N(0.045, 14)) * 0.45)                        # bruises
+    v1 = np.abs(N(0.028, 15, 1.6) + 0.45 * N(0.012, 16)); c = mix(c, lin((0.30, 0.15, 0.17)), (1 - sm(0.0, 0.06, v1)) * 0.4 * sm(0.1, 0.7, N(0.09, 38)))      # veins under the skin
     c = mix(c, lin((0.24, 0.17, 0.10)), sm(0.25, 0.75, N(0.011, 17, 9.0) + 0.25 * N(0.05, 18)) * 0.5)      # grime that ran down
     c = mix(c, lin((0.80, 0.66, 0.42)), thin * 0.35)
-    rough = 0.56 + 0.2 * N(0.02, 19) + 0.1 * N(0.006, 20)
+    rough = 0.66 + 0.16 * N(0.03, 19) + 0.10 * N(0.008, 20) - 0.10 * sm(0.3, 0.9, N(0.05, 25, 3.0))      # dull, with greasier runs
     glow = np.zeros(len(P), dtype=np.float32); shine = np.zeros(len(P), dtype=np.float32)
     for (p, r, s) in FLESH: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.52, 0.34, 0.27)), sm(1, 0.3, d / r) * s)
     hd = (P - HEAD) / HS; face = sm(0.0, 0.05, hd[:, 2]) * sm(-0.09, 0.0, hd[:, 1]) * sm(0.27, 0.22, hd[:, 1])
     c = mix(c, lin((0.63, 0.52, 0.42)), face * 0.55)                                                  # the face is still skin
     for q in ((0.034, 0.158, 0.085), (-0.036, 0.155, 0.085)): c = mix(c, lin((0.27, 0.12, 0.11)), sm(0.042, 0.018, np.linalg.norm(hd - V(*q), axis=1)) * 0.8)
     c = mix(c, lin((0.36, 0.17, 0.13)), sm(0.022, 0.006, np.abs(np.hypot(hd[:, 0] / 0.033, (hd[:, 1] - 0.02) / 0.065) - 1) * 0.045) * face * 0.6)
+    h = P - (HEAD + V(0, 0.017, 0.022) * HS); inside = sm(1.12, 0.96, np.sqrt((h[:, 0] / (0.0345 * HS)) ** 2 + (h[:, 1] / (0.062 * HS)) ** 2 + (h[:, 2] / (0.052 * HS)) ** 2)) * sm(-0.012, 0.01, hd[:, 2] + 0.03)
+    i = np.nonzero(inside > 0.01)[0]
+    if len(i) and not only: k_, r_ = raw(P[i]); c[i] = c[i] + (k_ - c[i]) * inside[i][:, None]; rough[i] += (r_ - rough[i]) * inside[i]
     for (p, r, s) in DARK: d = np.linalg.norm(P - p, axis=1); c = mix(c, lin((0.055, 0.025, 0.018)), sm(1, 0.45, d / r) * s)
     for p in S.prims:                                                                               # soot around and under every wick
         if p.mat == 'wick':
-            a = p.a[0]; q = P - a; d = np.linalg.norm(q, axis=1); c = mix(c, lin((0.05, 0.04, 0.032)), sm(0.034, 0.008, d) * 0.92)
+            a = p.a[0]; q = P - a; d = np.linalg.norm(q, axis=1); c = mix(c, lin((0.05, 0.04, 0.032)), sm(0.022, 0.006, d) * 0.85)
             h = np.hypot(q[:, 0], q[:, 2]); c = mix(c, lin((0.09, 0.07, 0.05)), sm(0.02, 0.004, h) * sm(-0.16, -0.02, q[:, 1]) * (q[:, 1] < 0) * 0.55)
     grime = sm(0.95, 0.35, P[:, 1]) * 0.55 + sm(1.05, 0.5, P[:, 1]) * (np.abs(P[:, 0]) > 0.19) * 0.45                    # burnt black toward the hands and feet
     c = mix(c, lin((0.13, 0.095, 0.07)), np.clip(grime * (1.25 + 0.7 * N(0.04, 23, 2.5)), 0, 0.9))
-    c = mix(c, lin((0.15, 0.11, 0.08)), sm(0.0, 0.7, N(0.07, 24, 3.0)) * 0.7)                       # smoke
-    c = c * (0.16 + 0.84 * np.clip(ao, 0, 1) ** 1.35)[:, None]; c = mix(c, c * lin((0.85, 0.55, 0.42)), 1 - np.clip(ao, 0, 1))
+    c = mix(c, lin((0.17, 0.125, 0.085)), sm(0.1, 0.8, N(0.07, 24, 3.0)) * 0.55)                       # smoke
+    c = c * (0.10 + 0.90 * np.clip(ao, 0, 1) ** 1.7)[:, None]; c = mix(c, c * lin((0.85, 0.55, 0.42)), 1 - np.clip(ao, 0, 1))
     c = c * (0.86 + 0.3 * sm(0.75, 0.2, ridge))[:, None]
     for (p, r, s) in GLOW: d = np.linalg.norm(P - p, axis=1); glow = np.maximum(glow, s * sm(1, 0.25, d / r))
     glow *= (0.35 + 0.65 * sm(-0.35, 0.5, N(0.018, 21) + 0.5 * N(0.007, 22))) * (0.25 + 0.75 * sm(0.98, 0.6, ao))      # it smoulders in the hollows
-    best = np.full(len(P), 0.0016 if g.res < 0.002 else 0.0022, dtype=np.float32)
-    for p in S.prims:                                                                               # teeth, eye, gums, claws, wicks
-        if p.mat == 'wax' or p.op != 'add': continue
-        lo, hi = p.bounds(0.003); i = np.nonzero(((P > lo) & (P < hi)).all(1))[0]
+    edge = 0.0030 * (1 + 0.45 * N(0.005, 37)); best = np.full(len(P), 9.0, np.float32) if only else edge.copy(); base = c.copy(), rough.copy(), glow.copy(); cover = np.zeros(len(P), np.float32)
+    for p in [only] if only else S.prims:                                                                               # teeth, eye, gums, claws, wicks
+        if p.mat == 'wax' or (p.op != 'add' and p.mat != 'throat') or (p.mat in ('eye', 'wick') and not only): continue
+        lo, hi = p.bounds(9 if only else 0.003); i = np.nonzero(((P > lo) & (P < hi)).all(1))[0]
         if not len(i): continue
-        q = P[i]; d = p.dist(q[:, 0], q[:, 1], q[:, 2]); w = d < best[i]; i = i[w]; q = q[w]; best[i] = d[w]
+        q = P[i]; d = p.dist(q[:, 0], q[:, 1], q[:, 2]); d = np.abs(d) * 0.45 if p.op == 'cut' else d - 0.0013 if p.mat == 'tooth' else d; w = d < best[i]; i = i[w]; q = q[w]; best[i] = d[w]; cover[i] = 1 if only else sm(1.0, 0.35, d[w] / edge[i])
         o = np.clip(ao[i], 0, 1)[:, None] * 0.7 + 0.3; nz = N_(q)
         if p.mat == 'eye':
-            e = q - p.a; e /= np.linalg.norm(e, axis=1, keepdims=True); look = V(-0.1, -0.06, 1); look /= np.linalg.norm(look); a = np.arccos(np.clip(e @ look, -1, 1))
-            k = np.tile(lin((0.86, 0.83, 0.74)), (len(q), 1)); k = mix(k, lin((0.62, 0.20, 0.13)), sm(0.55, 1.25, a) * 0.8)
+            e = q - p.a; e /= np.linalg.norm(e, axis=1, keepdims=True); look = LOOK / np.linalg.norm(LOOK); a = np.arccos(np.clip(e @ look, -1, 1))
+            k = np.tile(lin((0.86, 0.83, 0.74)), (len(q), 1)); k = mix(k, lin((0.74, 0.62, 0.36)), sm(-0.2, 0.8, noise_at(q, 0.011, 39)) * 0.45); k = mix(k, lin((0.55, 0.13, 0.09)), sm(0.5, 1.2, a) * 0.9)
             ve = np.abs(noise_at(q, 0.0032, 31)); k = mix(k, lin((0.55, 0.08, 0.06)), (1 - sm(0, 0.14, ve)) * sm(0.45, 0.8, a) * 0.8)
             k = mix(k, lin((0.60, 0.61, 0.55)), sm(0.47, 0.40, a)); k = mix(k, lin((0.16, 0.15, 0.13)), sm(0.07, 0.0, np.abs(a - 0.44)) * 0.75); k = mix(k, lin((0.0, 0.0, 0.0)), sm(0.155, 0.12, a))
-            c[i] = k * (o * 0.4 + 0.6); rough[i] = 0.06; glow[i] = 0; shine[i] = (0.35 + 0.65 * sm(0.62, 0.4, a)) * (1 - sm(0.16, 0.12, a)) * sm(1.35, 0.9, a)
+            c[i] = k * (o * 0.4 + 0.6); rough[i] = 0.07; glow[i] = 0; k_ = sm(1.5, 1.0, a)[:, None]; c[i] = c[i] * (0.25 + 0.75 * k_); shine[i] = (0.35 + 0.65 * sm(0.62, 0.4, a)) * (1 - sm(0.16, 0.12, a)) * sm(1.35, 0.9, a)
         elif p.mat == 'tooth': c[i] = mix(np.tile(lin((0.72, 0.62, 0.42)), (len(q), 1)), lin((0.24, 0.13, 0.06)), sm(-0.3, 0.8, nz) * 0.7) * o; rough[i] = 0.2; glow[i] *= 0.2
-        elif p.mat == 'gum': c[i] = lin((0.27, 0.075, 0.06)) * o; rough[i] = 0.18
-        elif p.mat == 'tongue': c[i] = lin((0.20, 0.065, 0.055)) * o; rough[i] = 0.16; glow[i] *= 0.3
+        elif p.mat == 'throat':                                                                      # raw and wet, going black down the gullet
+            c[i], rough[i] = raw(q); c[i] = c[i] * o
+        elif p.mat == 'gum': c[i] = mix(np.tile(lin((0.36, 0.10, 0.085)), (len(q), 1)), lin((0.20, 0.05, 0.05)), sm(-0.4, 0.6, nz)) * o; rough[i] = 0.2
+        elif p.mat == 'tongue': c[i] = mix(np.tile(lin((0.36, 0.12, 0.10)), (len(q), 1)), lin((0.18, 0.05, 0.05)), sm(-0.3, 0.6, nz)) * o; rough[i] = 0.2; glow[i] *= 0.3
         elif p.mat == 'lip': c[i] = mix(c[i], lin((0.25, 0.115, 0.095)) * o, 0.35 + 0.5 * sm(-0.4, 0.5, nz)); rough[i] = 0.3
         elif p.mat == 'lid': c[i] = mix(c[i], lin((0.27, 0.085, 0.065)), np.full(len(q), 0.8)) * o; rough[i] = 0.18
         elif p.mat == 'nail': c[i] = lin((0.085, 0.06, 0.042)) * o; rough[i] = 0.24; glow[i] = 0
         elif p.mat == 'wick': c[i] = lin((0.03, 0.025, 0.022)); rough[i] = 0.9; tip = np.linalg.norm(q - p.a[-1], axis=1); glow[i] = sm(0.012, 0.003, tip)
-    return np.clip(c, 0, 1), np.clip(rough, 0.05, 1), np.clip(glow, 0, 1), shine
+    c = mix(base[0], c, cover); rough = base[1] + (rough - base[1]) * cover; glow = base[2] + (glow - base[2]) * cover
+    return np.clip(c, 0, 1), np.clip(rough, 0.05, 1), np.clip(glow, 0, 1), np.where(shine > 0.02, 0.5 + 0.5 * shine, 0.45 * np.clip(thin, 0, 1) * (rough > 0.32)).astype(np.float32)
+def raw(q):
+    """The inside of the mouth: red and wet, going black down the gullet."""
+    mix = lambda a, b, t: a + (b - a) * t[:, None]; h = (q - HEAD) / HS; deep = np.clip(sm(0.058, 0.004, h[:, 2]) + sm(0.0, -0.05, h[:, 1]) * sm(0.05, 0.02, h[:, 2]) * 0.6, 0, 1)
+    b = noise_at(q, 0.009, 34); ve = np.abs(noise_at(q, 0.006, 35))
+    k = mix(np.tile(lin((0.42, 0.10, 0.08)), (len(q), 1)), lin((0.30, 0.045, 0.05)), sm(-0.4, 0.6, b)); k = mix(k, lin((0.52, 0.25, 0.18)), sm(0.4, 0.9, noise_at(q, 0.005, 36)) * 0.35); k = mix(k, lin((0.14, 0.02, 0.03)), (1 - sm(0, 0.16, ve)) * 0.6)
+    return mix(k, lin((0.03, 0.004, 0.004)), deep * 0.96), 0.22 + 0.1 * np.clip(b, 0, 1) + 0.34 * deep
 def N_(q): return noise_at(q, 0.006, 33, 1.5)
 
-def high():
-    from multiprocessing import get_context
-    sculpt()
-    with get_context('fork').Pool(4) as pool: return dict(zip(CHUNKS, pool.map(chunk, CHUNKS, 1)))
-CHUNKS = ['body', 'head', 'hand_P', 'hand_N']
-
-if __name__ == '__main__' and '--none' not in sys.argv:
-    import time; t0 = time.time(); H = high()
-    print({k: len(v[1]) for k, v in H.items()}, f'{time.time() - t0:.0f}s')
-    if '--sculpt' in sys.argv:
-        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        np.savez(CACHE, **{f'{k}_{i}': a for k, v in H.items() for i, a in enumerate(v)}); sys.exit()
+CHUNKS = ['body', 'head', 'hand_P', 'hand_N']; TMP = '/dev/shm/tallow'
 
 # ================================================================== GAME MESH
-TRIS = {'body': 20000, 'head': 13500, 'hand_P': 2600, 'hand_N': 2600}
+TRIS = {'body': 19300, 'head': 18800, 'hand_P': 2600, 'hand_N': 2600}
+def magnify(P, back=False):
+    """Blow the face up before decimating, so that it keeps more of the triangles; then shrink it back."""
+    c = (HEAD + V(0, 0.1, 0.075) * HS).astype(np.float32); R, m = 0.1 * HS, 2.1; d = P - c; q = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+    n = np.where(q < R * m, q / m, R + q - R * m) if back else np.where(q < R, q * m, R * m + q - R)
+    return (c + d / q * n).astype(np.float32)
 NEAR = {}                                                           # a vertex may only follow its bone and that bone's neighbours
 for b, (par, _) in BONES.items(): NEAR.setdefault(b, {b}); par and (NEAR[b].add(par), NEAR.setdefault(par, {par}).add(b))
 
@@ -547,10 +658,11 @@ def weights(P, piece):
             if o != j and limb: w[:, q] *= sm(0.17, 0.08, np.linalg.norm(P[i] - pos(limb), axis=1))
         W[np.ix_(i, nb)] = w
     # limbs: blend along the bone around each joint, so elbows and knees fold instead of tearing
-    for up, lo in [('upperArm', 'forearm'), ('forearm', 'hand'), ('thigh', 'shin')]:
+    for up, lo in [('upperArm', 'forearm'), ('forearm', 'hand'), ('thigh', 'shin'), ('shin', 'foot')]:
         for n in 'PN':
-            a, b = names.index(f'{up}_{n}'), names.index(f'{lo}_{n}'); i = np.nonzero((own == a) | (own == b))[0]; r = 0.022 if lo == 'hand' else 0.045
-            t = sm(r, -r, P[i, 1] - BONES[f'{lo}_{n}'][1][1]); far = (np.abs(P[i, 1] - BONES[f'{lo}_{n}'][1][1]) < 0.2)
+            a, b = names.index(f'{up}_{n}'), names.index(f'{lo}_{n}'); i = np.nonzero((own == a) | (own == b))[0]; r = {'hand': 0.022, 'foot': 0.026}.get(lo, 0.045)
+            t = sm(r, -r, P[i, 1] - BONES[f'{lo}_{n}'][1][1]); far = (np.abs(P[i, 1] - BONES[f'{lo}_{n}'][1][1]) < (0.09 if lo == 'foot' else 0.2))
+            far |= np.where(own[i] == a, t > 0, t < 1)                                                  # a drip that runs past the joint goes with what it lies on
             k = i[far]; W[k] = 0; W[k, a] = 1 - t[far]; W[k, b] = t[far]
     # cheeks and the strings in the mouth stretch between skull and jaw
     h, j = names.index('head'), names.index('jaw'); i = np.nonzero(cheek < D.min(1) + 0.0005)[0]
@@ -569,55 +681,91 @@ def add_mesh(bpy, name, P, F, attrs=()):
         ca = me.color_attributes.new(n, 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.hstack([d, np.ones((len(P), 1))]).astype(np.float32).ravel())
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
 
-def finish(H, size=2048):
+def pack(path):
+    """Store normals, tangents, UVs and weights as small integers (KHR_mesh_quantization): a third less to download."""
+    import json, struct
+    d = open(path, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; J = json.loads(d[20:20 + n]); B = d[28 + n:]; views = [B[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in J['bufferViews']]
+    A = J['meshes'][0]['primitives'][0]['attributes']; kind = {'NORMAL': (np.int16, 5122, 4), 'TANGENT': (np.int16, 5122, 4), 'TEXCOORD_0': (np.uint16, 5123, 2), 'WEIGHTS_0': (np.uint8, 5121, 4)}
+    for k, (ty, code, width) in kind.items():
+        a = J['accessors'][A[k]]; v = np.frombuffer(views[a['bufferView']], np.float32).reshape(a['count'], -1); m = np.iinfo(ty).max; q = np.round(np.clip(v, -1, 1) * m).astype(np.int32)
+        if k == 'WEIGHTS_0': q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1)
+        if q.shape[1] < width: q = np.hstack([q, np.zeros((len(q), width - q.shape[1]), np.int32)]); J['bufferViews'][a['bufferView']]['byteStride'] = width * ty().itemsize      # rows stay 4-byte aligned
+        views[a['bufferView']] = q.astype(ty).tobytes(); a['componentType'] = code; a['normalized'] = True; a.pop('min', None); a.pop('max', None)
+    out = b''
+    for v, b in zip(J['bufferViews'], views): out += b'\0' * (-len(out) % 4); v['byteOffset'] = len(out); v['byteLength'] = len(b); out += b
+    out += b'\0' * (-len(out) % 4); J['buffers'][0]['byteLength'] = len(out)
+    for k in ('extensionsUsed', 'extensionsRequired'): J[k] = sorted(set(J.get(k, [])) | {'KHR_mesh_quantization'})
+    j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + out)
+
+def finish(pool, H, size=2048):
     import bpy, fast_simplification
     from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
-    highs = [add_mesh(bpy, 'high_' + k, v[0], v[1], (('Col', v[2]), ('Surf', np.stack([v[5], v[3], v[4]], 1)))) for k, v in H.items()]
     # --- low: decimate each piece, one mesh
     Ps, Fs, head_f, piece, o = [], [], [], [], 0
-    for k, v in H.items():
-        p, f = fast_simplification.simplify(v[0], v[1], target_count=TRIS[k], agg=4); Ps.append(p); piece += [k] * len(p); Fs.append(f + o); head_f += [{'body': 1.0, 'head': 2.0}.get(k, 1.25)] * len(f); o += len(p)
+    low_extra = {k: (v, f, b) for k, v, f, b in extras(False)}
+    for k in [*CHUNKS, *low_extra]:
+        v = H.get(k)
+        if k in low_extra: p, f, _ = low_extra[k]
+        else:
+            p, f = (magnify(v[0]) if k == 'head' else v[0]), v[1]
+            for target in (len(f) // 4, TRIS[k] * 3, TRIS[k], TRIS[k]):                              # in steps: one long run stops short
+                if len(f) > target * 1.01: p, f = fast_simplification.simplify(p, f, target_count=target, agg=4)
+            if k == 'head': p = magnify(p, True)
+            print(k, len(f), 'triangles')
+        Ps.append(p); piece += [k] * len(p); Fs.append(f + o); head_f += [{'body': 1.0, 'head': 2.0, 'eye': 3.0}.get(k, 1.25)] * len(f); o += len(p)
     P, F, head_f = np.vstack(Ps).astype(np.float32), np.vstack(Fs).astype(np.int32), np.array(head_f)
     ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); u = np.zeros(len(F), bool); u[np.unique(np.sort(F, axis=1), axis=0, return_index=True)[1]] = True; F, head_f = F[ok & u], head_f[ok & u]
     piece = np.array(piece); low = add_mesh(bpy, 'TallowMan', P, F); me = low.data
     # --- UVs: more texels for the face and hands
     bpy.context.view_layer.objects.active = low; low.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=np.radians(72), island_margin=0.0, scale_to_bounds=False, correct_aspect=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.uv.smart_project(angle_limit=np.radians(64), island_margin=0.0, scale_to_bounds=False, correct_aspect=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     uv = np.zeros(len(F) * 6, np.float32); L = me.uv_layers.active.data; L.foreach_get('uv', uv); uv = uv.reshape(-1, 2) * np.repeat(head_f, 3)[:, None]; L.foreach_set('uv', uv.astype(np.float32).ravel())
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=0.0012, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=0.0022, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     # --- bake
-    sc.render.engine = 'CYCLES'; sc.cycles.samples = 4; sc.cycles.use_denoising = False
-    hm = bpy.data.materials.new('high'); hm.use_nodes = True; nt = hm.node_tree; nt.nodes.clear(); N, K = nt.nodes, nt.links
-    out = N.new('ShaderNodeOutputMaterial'); em = N.new('ShaderNodeEmission'); vc = N.new('ShaderNodeVertexColor'); K.new(vc.outputs[0], em.inputs[0])
-    bs = N.new('ShaderNodeBsdfDiffuse'); co = N.new('ShaderNodeTexCoord'); prev = None
-    for scale, st, det in ((900, 0.10, 2), (260, 0.16, 3)):                                          # pores and fine creases too small for the sculpt
-        t = N.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = scale; t.inputs['Detail'].default_value = det; K.new(co.outputs['Object'], t.inputs['Vector'])
-        b = N.new('ShaderNodeBump'); b.inputs['Strength'].default_value = st; b.inputs['Distance'].default_value = 0.0012; K.new(t.outputs[0], b.inputs['Height'])
-        if prev: K.new(prev.outputs[0], b.inputs['Normal'])
-        prev = b
-    K.new(prev.outputs[0], bs.inputs['Normal'])
-    for h in highs: h.data.materials.append(hm)
-    lm = bpy.data.materials.new('wax'); lm.use_nodes = True; me.materials.append(lm); LN = lm.node_tree; tn = LN.nodes.new('ShaderNodeTexImage'); LN.nodes.active = tn
-    imgs = {}
-    bpy.ops.object.select_all(action='DESELECT')
-    for h in highs: h.select_set(True)
-    low.select_set(True); bpy.context.view_layer.objects.active = low
-    for name, attr in (('color', 'Col'), ('surface', 'Surf'), ('normal', None)):
-        im = bpy.data.images.new('tallow_' + name, size, size, float_buffer=False); im.colorspace_settings.name = 'sRGB' if name == 'color' else 'Non-Color'; tn.image = im; imgs[name] = im
-        if attr: vc.layer_name = attr
-        K.new((em if attr else bs).outputs[0], out.inputs['Surface'])
-        bpy.ops.object.bake(type='EMIT' if attr else 'NORMAL', use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.016, margin=5, use_clear=True, **({} if attr else {'normal_space': 'TANGENT'}))
-        im.filepath_raw = f'/tmp/bl/tallow_{name}.png'; im.file_format = 'PNG'; im.save(); im.pack()
-    # --- material the exporter understands. Surface map: R eyeshine, G roughness, B ember glow (rides in the metalness slot; model.js reads it)
-    B = LN.nodes['Principled BSDF']; LN.nodes.remove(tn); tex = {}
+    me.calc_tangents(); nl = len(me.loops); luv = np.zeros(nl * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', luv); luv = luv.reshape(-1, 3, 2) * size - 0.5
+    ln, lt, ls = np.zeros(nl * 3, np.float32), np.zeros(nl * 3, np.float32), np.zeros(nl, np.float32)
+    me.loops.foreach_get('normal', ln); me.loops.foreach_get('tangent', lt); me.loops.foreach_get('bitangent_sign', ls); back = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
+    ln, lt, ls = back(ln.reshape(-1, 3)).reshape(-1, 3, 3), back(lt.reshape(-1, 3)).reshape(-1, 3, 3), ls.reshape(-1, 3)[:, 0]
+    tri = np.full((size, size), -1, np.int32); bar = np.zeros((size, size, 3), np.float32)
+    for q in range(len(F)):                                                                          # which triangle each texel belongs to (with a rim, so edges are covered)
+        A, B_, C_ = luv[q]; x0, y0 = np.maximum(np.floor(luv[q].min(0)).astype(int) - 1, 0); x1, y1 = np.minimum(np.ceil(luv[q].max(0)).astype(int) + 2, size)
+        det = (B_[0] - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (B_[1] - A[1])
+        if abs(det) < 1e-9: continue
+        X, Y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); u = ((X - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (Y - A[1])) / det; w = ((B_[0] - A[0]) * (Y - A[1]) - (X - A[0]) * (B_[1] - A[1])) / det
+        b = np.stack([1 - u - w, u, w], 2); inside = b.min(2) > -1e-4; near = (b.min(2) * abs(det) > -1.0 * np.linalg.norm(luv[q].max(0) - luv[q].min(0))) & (tri[y0:y1, x0:x1] < 0); m = inside | near
+        tri[y0:y1, x0:x1][m] = q; bar[y0:y1, x0:x1][m] = b[m]
+    yy, xx = np.nonzero(tri >= 0); T = tri[yy, xx]; b = np.clip(bar[yy, xx], 0, 1); b /= b.sum(1, keepdims=True); mixv = lambda a: np.einsum('ij,ijk->ik', b, a)
+    Pt = mixv(P[F[T]]).astype(np.float32); Nt = mixv(ln[T]); Tt = mixv(lt[T]); tp = piece[F[T, 0]]; jobs, idx = [], []
+    for k in [*CHUNKS, *low_extra]:
+        i = np.nonzero(tp == k)[0]
+        for c in np.array_split(i, max(1, len(i) // 150000)):
+            if len(c): jobs.append((k, H[k if k in H else 'head'][2], Pt[c], Nt[c].astype(np.float32))); idx.append(c)
+    col, surf, nrm = np.zeros((len(T), 3), np.float32), np.zeros((len(T), 3), np.float32), np.zeros((len(T), 3), np.float32)
+    for c, (n, c_, ro, gl, sh) in zip(idx, pool.imap(texels, jobs)): col[c] = c_; surf[c] = np.stack([sh, ro, gl], 1); nrm[c] = n
+    Bt = np.cross(Nt, Tt) * ls[T][:, None]; ts = np.stack([(nrm * a).sum(1) / (np.linalg.norm(a, axis=1) + 1e-9) for a in (Tt, Bt, Nt)], 1); ts[:, 2] = np.maximum(ts[:, 2], 0.05); ts /= np.linalg.norm(ts, axis=1, keepdims=True)
+    from PIL import Image; from scipy import ndimage
+    fill = ndimage.distance_transform_edt(tri < 0, return_distances=False, return_indices=True); imgs = {}
+    for name, a in (('color', np.where(col <= 0.0031308, col * 12.92, 1.055 * np.maximum(col, 1e-6) ** (1 / 2.4) - 0.055)), ('surface', surf), ('normal', ts * 0.5 + 0.5)):
+        M = np.zeros((size, size, 3), np.float32); M[yy, xx] = a; M = M[tuple(fill)]; Image.fromarray((np.clip(M[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{TMP}/{name}.png')
+        im = bpy.data.images.load(f'{TMP}/{name}.png'); im.name = 'tallow_' + name; im.colorspace_settings.name = 'sRGB' if name == 'color' else 'Non-Color'; im.pack(); imgs[name] = im
+    lm = bpy.data.materials.new('wax'); lm.use_nodes = True; me.materials.append(lm); LN = lm.node_tree
+    # --- material the exporter understands. Surface map: R above half = eyeshine, below = how thin the wax is, G roughness, B ember glow (rides in the metalness slot; model.js reads it)
+    B = LN.nodes['Principled BSDF']; tex = {}
     for k, im in imgs.items(): tex[k] = LN.nodes.new('ShaderNodeTexImage'); tex[k].image = im
     LN.links.new(tex['color'].outputs[0], B.inputs['Base Color']); sep = LN.nodes.new('ShaderNodeSeparateColor'); LN.links.new(tex['surface'].outputs[0], sep.inputs[0])
     LN.links.new(sep.outputs[1], B.inputs['Roughness']); LN.links.new(sep.outputs[2], B.inputs['Metallic']); nm = LN.nodes.new('ShaderNodeNormalMap'); LN.links.new(tex['normal'].outputs[0], nm.inputs['Color']); LN.links.new(nm.outputs[0], B.inputs['Normal'])
-    for h in highs: bpy.data.objects.remove(h)
     # --- rig
-    names, W = weights(P, piece); arm = bpy.data.armatures.new('rig'); ao = bpy.data.objects.new('rig', arm); sc.collection.objects.link(ao)
+    names, W = weights(P, piece)
+    par = [names.index(BONES[b][0]) if BONES[b][0] else -1 for b in names]; hop = np.full((len(names),) * 2, 9); np.fill_diagonal(hop, 0)      # joints between two bones
+    for _ in names:
+        for a, q in enumerate(par):
+            if q >= 0: hop[a] = np.minimum(hop[a], hop[q] + 1); hop[:, a] = np.minimum(hop[:, a], hop[:, q] + 1); hop[q] = np.minimum(hop[q], hop[a] + 1); hop[:, q] = np.minimum(hop[:, q], hop[:, a] + 1)
+    top = W.argmax(1); web = np.maximum.reduce([hop[top[F[:, a]], top[F[:, b]]] for a, b in ((0, 1), (1, 2), (0, 2))]) > 2; print('webs between limbs', int(web.sum()), {(names[top[a]], names[top[b]]) for a, b, _ in F[web]} | {(names[top[a]], names[top[b]]) for _, a, b in F[web]})
+    for k, (_, _, b) in low_extra.items(): W[piece == k] = 0; W[piece == k, names.index(b)] = 1
+    arm = bpy.data.armatures.new('rig'); ao = bpy.data.objects.new('rig', arm); sc.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT'); eb = {}
     for b, (par, q) in BONES.items():
         e = arm.edit_bones.new(b); e.head = Vector((q[0], -q[2], q[1])); e.tail = e.head + Vector((0, 0, 0.1)); eb[b] = e
@@ -629,7 +777,12 @@ def finish(H, size=2048):
     low.parent = ao; low.modifiers.new('rig', 'ARMATURE').object = ao
     for i, (b, q) in enumerate(FLAMES): e = bpy.data.objects.new(f'flame_{b}_{i}', None); q = BONES[b][1] + q; e.location = (q[0], -q[2], q[1]); sc.collection.objects.link(e)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_normals=True, export_texcoords=True, export_image_format='JPEG', export_image_quality=80, export_skins=True, export_animations=False, export_vertex_color='NONE')
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_normals=True, export_tangents=True, export_texcoords=True, export_image_format='WEBP', export_image_quality=86, export_skins=True, export_animations=False, export_vertex_color='NONE')
+    pack(OUT)
     print('tris', len(F), 'verts', len(P), 'flames', len(FLAMES), 'wrote', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
-if __name__ == '__main__' and '--none' not in sys.argv: finish(H); print(f'{time.time() - t0:.0f}s')
+if __name__ == '__main__' and '--none' not in sys.argv:
+    import time; from multiprocessing import get_context; t0 = time.time(); os.makedirs(TMP, exist_ok=True); sculpt()
+    with get_context('fork').Pool(4) as pool:
+        H = {k: a for k, *a in pool.imap_unordered(chunk, CHUNKS)}; print({k: len(v[1]) for k, v in H.items()}, f'{time.time() - t0:.0f}s'); finish(pool, H)
+    print(f'{time.time() - t0:.0f}s')
