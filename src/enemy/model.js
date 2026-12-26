@@ -166,6 +166,9 @@ function makeMaterial(maps = null) {
         #include <lights_fragment_begin>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #ifdef USE_ROUGHNESSMAP
+          // soot and the bottom of the throat swallow light: no grey sheen on black
+          float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
+          reflectedLight.directSpecular *= tallowSheen; reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
           reflectedLight.directDiffuse *= vec3(1.0, 0.93, 0.80) / (1.0 + 4.0 * tallowWax * max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)));
         #endif`)

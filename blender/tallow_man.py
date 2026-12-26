@@ -101,7 +101,7 @@ def head():
         z0 = 0.093 - (abs(x) - 0.02) * 0.55
         S.path([(x, 0.172, z0 - 0.002), (x + 0.001, 0.172 - l * 0.5, z0 + 0.0015), (x - 0.001, 0.172 - l, z0 - 0.006)], [r * 0.8, r * 0.8, r * 1.3], k=0.007)
     S.path([(-0.024, 0.1445, 0.0905), (-0.034, 0.1425, 0.088), (-0.046, 0.147, 0.080)], [0.0025, 0.0036, 0.002], k=0.003, op='cut')
-    GLOW.append((S.o + V(-0.034, 0.143, 0.083), 0.0125, 1.0))
+    GLOW.append((S.o + V(-0.034, 0.143, 0.081), 0.0125, 0.62))
     # --- old skin: forehead furrows, frown, folds from the nose, crow's feet
     for y, x0, x1, dp in ((0.2055, -0.047, 0.03, 0.8), (0.2165, -0.03, 0.052, 0.9), (0.2275, -0.05, 0.036, 0.7)):
         xs = np.linspace(x0, x1, 7); ph = U(0, 6); P = [on_front(x, y + 0.0022 * np.sin(x * 95 + ph) - 0.9 * x * x, 0.0012) for x in xs]
@@ -621,7 +621,7 @@ def raw(q):
     mix = lambda a, b, t: a + (b - a) * t[:, None]; h = (q - HEAD) / HS; deep = np.clip(sm(0.058, 0.004, h[:, 2]) + sm(0.0, -0.05, h[:, 1]) * sm(0.05, 0.02, h[:, 2]) * 0.6, 0, 1)
     b = noise_at(q, 0.009, 34); ve = np.abs(noise_at(q, 0.006, 35))
     k = mix(np.tile(lin((0.42, 0.10, 0.08)), (len(q), 1)), lin((0.30, 0.045, 0.05)), sm(-0.4, 0.6, b)); k = mix(k, lin((0.52, 0.25, 0.18)), sm(0.4, 0.9, noise_at(q, 0.005, 36)) * 0.35); k = mix(k, lin((0.14, 0.02, 0.03)), (1 - sm(0, 0.16, ve)) * 0.6)
-    return mix(k, lin((0.03, 0.004, 0.004)), deep * 0.96), 0.22 + 0.1 * np.clip(b, 0, 1) + 0.34 * deep
+    return mix(k, lin((0.03, 0.004, 0.004)), deep * 0.96), 0.22 + 0.1 * np.clip(b, 0, 1) + 0.40 * deep
 def N_(q): return noise_at(q, 0.006, 33, 1.5)
 
 CHUNKS = ['body', 'head', 'hand_P', 'hand_N']; TMP = '/dev/shm/tallow'
@@ -698,6 +698,18 @@ def pack(path):
     j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + out)
 
+def raster(luv, size):
+    """Which triangle each texel belongs to, and where in it."""
+    tri = np.full((size, size), -1, np.int32); bar = np.zeros((size, size, 3), np.float32)
+    for q in range(len(luv)):                                                                          # which triangle each texel belongs to (with a rim, so edges are covered)
+        A, B_, C_ = luv[q]; x0, y0 = np.maximum(np.floor(luv[q].min(0)).astype(int) - 1, 0); x1, y1 = np.minimum(np.ceil(luv[q].max(0)).astype(int) + 2, size)
+        det = (B_[0] - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (B_[1] - A[1])
+        if abs(det) < 1e-9: continue
+        X, Y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); u = ((X - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (Y - A[1])) / det; w = ((B_[0] - A[0]) * (Y - A[1]) - (X - A[0]) * (B_[1] - A[1])) / det
+        b = np.stack([1 - u - w, u, w], 2); inside = b.min(2) > -1e-4; near = (b.min(2) * abs(det) > -1.0 * np.linalg.norm(luv[q].max(0) - luv[q].min(0))) & (tri[y0:y1, x0:x1] < 0); m = inside | near
+        tri[y0:y1, x0:x1][m] = q; bar[y0:y1, x0:x1][m] = b[m]
+    return tri, bar
+
 def finish(pool, H, size=2048):
     import bpy, fast_simplification
     from mathutils import Vector
@@ -720,23 +732,24 @@ def finish(pool, H, size=2048):
     piece = np.array(piece); low = add_mesh(bpy, 'TallowMan', P, F); me = low.data
     # --- UVs: more texels for the face and hands
     bpy.context.view_layer.objects.active = low; low.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=np.radians(64), island_margin=0.0, scale_to_bounds=False, correct_aspect=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
-    uv = np.zeros(len(F) * 6, np.float32); L = me.uv_layers.active.data; L.foreach_get('uv', uv); uv = uv.reshape(-1, 2) * np.repeat(head_f, 3)[:, None]; L.foreach_set('uv', uv.astype(np.float32).ravel())
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=0.0022, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+    fold = np.ones(len(F), bool)
+    for turn in range(4):                                                                            # a chart that folds over itself would share texels: cut the folded part off and lay it out again
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT'); me.polygons.foreach_set('select', fold); me.update()
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.uv.smart_project(angle_limit=np.radians(64 if turn < 2 else 40), island_margin=0.0, scale_to_bounds=False, correct_aspect=False)
+        bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+        uv = np.zeros(len(F) * 6, np.float32); L = me.uv_layers.active.data; L.foreach_get('uv', uv); uv = uv.reshape(-1, 2) * np.repeat(head_f, 3)[:, None]; L.foreach_set('uv', uv.astype(np.float32).ravel())
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=0.0022, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+        luv = np.zeros(len(F) * 6, np.float32); me.uv_layers.active.data.foreach_get('uv', luv); luv = luv.reshape(-1, 3, 2) * size - 0.5; tri, bar = raster(luv, size)
+        fold = np.zeros(len(F), bool)
+        for b in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
+            q = np.round(np.einsum('i,kij->kj', np.array(b) / sum(b), luv)).astype(int).clip(0, size - 1); o = tri[q[:, 1], q[:, 0]]; fold |= (o >= 0) & ~(F[o][:, :, None] == F[:, None, :]).any((1, 2))
+        print('folded triangles', int(fold.sum()))
+        if fold.sum() < 90: break
     # --- bake
-    me.calc_tangents(); nl = len(me.loops); luv = np.zeros(nl * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', luv); luv = luv.reshape(-1, 3, 2) * size - 0.5
+    me.calc_tangents(); nl = len(me.loops)
     ln, lt, ls = np.zeros(nl * 3, np.float32), np.zeros(nl * 3, np.float32), np.zeros(nl, np.float32)
     me.loops.foreach_get('normal', ln); me.loops.foreach_get('tangent', lt); me.loops.foreach_get('bitangent_sign', ls); back = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
     ln, lt, ls = back(ln.reshape(-1, 3)).reshape(-1, 3, 3), back(lt.reshape(-1, 3)).reshape(-1, 3, 3), ls.reshape(-1, 3)[:, 0]
-    tri = np.full((size, size), -1, np.int32); bar = np.zeros((size, size, 3), np.float32)
-    for q in range(len(F)):                                                                          # which triangle each texel belongs to (with a rim, so edges are covered)
-        A, B_, C_ = luv[q]; x0, y0 = np.maximum(np.floor(luv[q].min(0)).astype(int) - 1, 0); x1, y1 = np.minimum(np.ceil(luv[q].max(0)).astype(int) + 2, size)
-        det = (B_[0] - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (B_[1] - A[1])
-        if abs(det) < 1e-9: continue
-        X, Y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); u = ((X - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (Y - A[1])) / det; w = ((B_[0] - A[0]) * (Y - A[1]) - (X - A[0]) * (B_[1] - A[1])) / det
-        b = np.stack([1 - u - w, u, w], 2); inside = b.min(2) > -1e-4; near = (b.min(2) * abs(det) > -1.0 * np.linalg.norm(luv[q].max(0) - luv[q].min(0))) & (tri[y0:y1, x0:x1] < 0); m = inside | near
-        tri[y0:y1, x0:x1][m] = q; bar[y0:y1, x0:x1][m] = b[m]
     yy, xx = np.nonzero(tri >= 0); T = tri[yy, xx]; b = np.clip(bar[yy, xx], 0, 1); b /= b.sum(1, keepdims=True); mixv = lambda a: np.einsum('ij,ijk->ik', b, a)
     Pt = mixv(P[F[T]]).astype(np.float32); Nt = mixv(ln[T]); Tt = mixv(lt[T]); tp = piece[F[T, 0]]; jobs, idx = [], []
     for k in [*CHUNKS, *low_extra]:
