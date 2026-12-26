@@ -21,10 +21,10 @@ def seg(X, Y, Z, a, b, ra, rb):
 
 class Prim:
     """kind 'cap' (a, b, ra, rb), 'path' (points a, radii ra) or 'ell' (centre, radii, rotation). op 'add' | 'cut'. k = blend radius.
-    bone: which bone the wax follows. mat: what it is painted as."""
-    __slots__ = ('kind', 'op', 'a', 'b', 'ra', 'rb', 'R', 'k', 'bone', 'mat')
+    bone: which bone the wax follows. mat: what it is painted as. lit: this wick burns."""
+    __slots__ = ('kind', 'op', 'a', 'b', 'ra', 'rb', 'R', 'k', 'bone', 'mat', 'lit')
     def __init__(s, kind, a, b, ra, rb, R, k, op, bone, mat):
-        s.kind, s.a, s.b, s.ra, s.rb, s.R, s.k, s.op, s.bone, s.mat = kind, a, b, ra, rb, R, k, op, bone, mat
+        s.kind, s.a, s.b, s.ra, s.rb, s.R, s.k, s.op, s.bone, s.mat = kind, a, b, ra, rb, R, k, op, bone, mat; s.lit = True
 
     def bounds(s, pad):
         if s.kind == 'path':

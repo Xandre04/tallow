@@ -147,8 +147,9 @@ function makeMaterial(maps = null) {
         // shadow glows, and thin drips let light through. Wet parts (low roughness: mouth, eye) are left as they are.
         float tallowThin = 0.0, tallowWax = 0.0; vec3 tallowSoftN = vec3(0.0, 0.0, 1.0);
         void RE_Direct_Tallow(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight r) {
-          RE_Direct_Physical(L, P, N, V, cN, m, r);
-          float sharp = saturate(dot(N, L.direction)), soft = dot(tallowSoftN, L.direction);
+          float soft = dot(tallowSoftN, L.direction), sharp = saturate(dot(N, L.direction));
+          IncidentLight l = L; l.color *= smoothstep(-0.05, 0.2, soft);      // fine relief may not catch a light that is behind the wax
+          RE_Direct_Physical(l, P, N, V, cN, m, r); sharp *= smoothstep(-0.05, 0.2, soft);
           vec3 wrap = vec3(0.42, 0.2, 0.1) + 0.2 * tallowThin;
           vec3 through = max((vec3(soft) + wrap) / (1.0 + wrap), 0.0); through *= mix(through, vec3(1.0), 0.4);
           vec3 lit = mix(vec3(sharp), through, vec3(0.72, 0.5, 0.36));
@@ -170,7 +171,7 @@ function makeMaterial(maps = null) {
           float tallowSheen = mix(1.0, 0.12 + 0.88 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
           reflectedLight.directSpecular *= tallowSheen; reflectedLight.indirectSpecular *= tallowSheen;
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
-          reflectedLight.directDiffuse *= vec3(1.0, 0.93, 0.80) / (1.0 + 4.0 * tallowWax * max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.0, 0.92, 0.76), tallowWax) / sqrt(1.0 + 26.0 * tallowWax * pow(max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)), 2.0));
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
