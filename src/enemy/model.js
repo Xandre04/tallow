@@ -169,12 +169,14 @@ function makeMaterial(maps = null) {
         #ifdef USE_ROUGHNESSMAP
           // soot and the bottom of the throat swallow light: no grey sheen on black
           float tallowSheen = mix(1.0, 0.03 + 0.97 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
-          reflectedLight.directSpecular *= tallowSheen; reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
+          reflectedLight.directSpecular *= tallowSheen * mix(1.0, 0.6, tallowWax); reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
           // no light reaches the mouth from behind the skull (the lights cast no shadow in there): no bright outline on the tongue
           reflectedLight.directSpecular *= 1.0 - 0.95 * (1.0 - tallowWax) * step(0.12, texelRoughness.g) * smoothstep(0.55, 0.9, 1.0 - saturate(dot(tallowSoftN, normalize(vViewPosition))));
           // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
           float tallowBeam = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.03, max(diffuseColor.r, diffuseColor.g));
-          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.84, 0.58), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (texelRoughness.g < 0.12 ? 2.0 : mix(0.4, 3.4, tallowWax)) * tallowBeam * tallowBeam);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.89, 0.70), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (mix(0.8, 8.0, tallowWax)) * tallowBeam * tallowBeam) / (1.0 + 0.07 * tallowBeam * tallowWax);
+          // strong light washes colour out on screen: keep the green, the bruises and the raw red in the beam
+          reflectedLight.directDiffuse = max(vec3(0.0), mix(vec3(dot(reflectedLight.directDiffuse, vec3(0.3, 0.59, 0.11))), reflectedLight.directDiffuse, 1.0 + min(1.5, 0.4 * tallowBeam) * tallowWax));
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
@@ -192,7 +194,7 @@ function makeMaterial(maps = null) {
         // the ember inside it, seen in the open belly, the throat, behind the sealed eye and between the ribs
         totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber * vec3(1.0, 0.72 + 0.5 * tallowEmber, 0.4 + 0.8 * tallowEmber);      // deep red at the edge, yellow at the heart
         #ifdef USE_ROUGHNESSMAP
-          totalEmissiveRadiance += vec3(0.95, 1.0, 0.82) * uEyeK * max(0.0, texelRoughness.r * 2.0 - 1.0);   // the eye without a lid catches any light there is
+          totalEmissiveRadiance += vec3(0.80, 0.80, 0.52) * uEyeK * max(0.0, texelRoughness.r * 2.0 - 1.0);   // the eye without a lid catches any light there is
         #endif`);
   };
   mat.customProgramCacheKey = () => 'tallow-wax';

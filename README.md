@@ -128,7 +128,8 @@ fallback in code, so the game still runs if a `.glb` is missing.
 </p>
 
 **The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 45k triangles, 2K baked textures): a
-starved, too-tall worker rendered down into his own candles. One eye has no lid and catches any light there is; the other
+starved, too-tall worker rendered down into his own candles, and rotting under the wax: green, bruised skin, open
+wounds, bare bone, no nose left. One eye has no lid and has gone milky, but still catches any light there is; the other
 is sealed under slumped wax with an ember behind it. The jaw hangs from strings of cheek and really moves: slack when it
 wanders, ticking when it listens, torn wide in a chase. Ribs, a hollow belly with a fire in it, a cape of old wax, half-burnt
 candles growing out of its skull and shoulders, and the faces and hands of its victims pressing out from inside. After the
