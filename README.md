@@ -127,7 +127,7 @@ fallback in code, so the game still runs if a `.glb` is missing.
   <img src="docs/monster-face.jpg" width="68%" alt="In game: its face under the flashlight, and its second form">
 </p>
 
-**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 45k triangles, 2K baked textures): a
+**The Tallow Man** (`blender/tallow_man.py` → `assets/models/tallow.glb`, about 74k triangles, 2K baked textures): a
 starved, too-tall worker rendered down into his own candles, and rotting under the wax: green, bruised skin, open
 wounds, bare bone. Half the face has slid off a real skull (a BodyParts3D scan, see `CREDITS.md`) that is melting too, and
 one milky eye is sinking into its socket with it; the other

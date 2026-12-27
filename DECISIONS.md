@@ -363,3 +363,13 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - After seeing it, the owner asked for a duller eye and "very zombie like. Rotten flesh and wax". The eye is dry and clouded now, with the pupil still showing through. `ROT` in `tallow_man.py` lists the wounds; `decay()` is used by both the sculpt and the paint, so holes and colours always line up. Candles stay clean wax. The shader keeps colour in strong light, so the rot does not wash out to grey in the flashlight.
 - Then: "The Eye looks too much like something overlapped, doesn't look like his skull is melting. Also use all the volumetric stuff and skulls too". Read as: build the head around a real skull volume, melt that, and put more skulls in him. `blender/skull.npz` holds the skull scan as distance volumes (credit in CREDITS.md); `melt()` warps it and `melted()` lays flesh and wax over it, so the socket, the eye and what runs out of it move together.
 - Four victims' skulls are sunk in his chest, back, hips and thigh. They are separate small meshes: cut from the same grid as the wax they came out as lumps. Body and head gave up some triangles for them, so the total stays under the 45,000 the test allows.
+
+## Tallow Man, close-up pass (branch `tallow-man-closeup`)
+
+- Asked for: small details that hold up close, above all an eye and wax that do not look fake. "Your references" was read as real photos: eyes, candles and skulls from Open Images were looked at next to him. None of them, and nothing made from them, is in the repository.
+- The eye and the pores of the wax are drawn in the shader (`src/enemy/surface.js`), not in the baked texture, so they stay sharp at any distance. The eye stays dull, dry and clouded, as asked before.
+- The eyelid, candle tops and teeth are small meshes of their own. Cut from the wax grid they had ragged edges.
+- The glow in the empty socket is a cracked ember now instead of a soft orange spot.
+- Strong light on him is rolled off as a whole instead of per lamp, so he reads paler and less grey in the flashlight.
+- A separate reviewer looked at two versions. The eyeball passed the second time; the lid, lower teeth, body wax and the skulls' foreheads were changed again after that.
+- About 44,700 -> 74,479 triangles and a 6.3 MB file. `tools/test-monster.mjs` now allows 78,000 triangles and 6,700 KB (was 45,000 and 4,608).

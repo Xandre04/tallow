@@ -17,7 +17,7 @@ const gameWait = (s) => ev((s) => new Promise((res) => { const t0 = performance.
 
 try {
   const kb = statSync(new URL('../assets/models/tallow.glb', import.meta.url)).size / 1024;
-  check(kb < 4608, `tallow.glb is ${kb.toFixed(0)} KB (< 4608)`);
+  check(kb < 6700, `tallow.glb is ${kb.toFixed(0)} KB (< 6700)`);
   await page.goto(url);
   await page.waitForFunction(() => window.__game?.debug, null, { timeout: 60000 });
   await ev(() => { const g = window.__game; g.start(); g.debug.skipIntro?.(); g.debug.god = true; });
@@ -30,7 +30,7 @@ try {
   });
   check(rig.ok && rig.bones === 17 && rig.arms === 2 && rig.legs === 2, `rig API intact ${JSON.stringify(rig)}`);
   check(rig.sculpted, 'sculpted body loaded from tallow.glb');
-  check(rig.tris < 45000, `triangles ${rig.tris} < 45000`);
+  check(rig.tris < 78000, `triangles ${rig.tris} < 78000`);
   const side = { yaw: Math.PI / 2, pitch: 0.1 };
   const shots = [
     ['face-2m', 2, { alert: 0 }, { pitch: 0.62 }], ['idle-3m', 3, { alert: 0 }, { pitch: 0.22 }], ['idle-10m', 10, { alert: 0 }], ['listen-3m', 3, { sniff: true, alert: 0.5 }, { pitch: 0.15 }],

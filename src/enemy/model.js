@@ -3,6 +3,7 @@
 // If the file cannot be loaded, a simple procedural wax figure on the same rig stands in for it.
 import * as THREE from 'three';
 import { Gait, Spring, solveLimb } from './gait.js';
+import { detailTexture, markEye, surfaceVertexPars, surfaceVertex, surfacePars, surfaceFragment } from './surface.js';
 
 // ------------------------------------------------------------------ noise
 function hash3(x, y, z) {
@@ -132,29 +133,35 @@ function makeMaterial(maps = null) {
     color: 0xffffff, vertexColors: true, roughness: 0.46, metalness: 0.0, // muted: pale wax read as bone-white under the flashlight
     emissive: new THREE.Color(0x1c1408), emissiveIntensity: 1.0,
   });
-  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 }, uEyeK: { value: 0.3 }, uCandleK: { value: 0.09 } };
+  const uniforms = { uRim: { value: new THREE.Color(0x4a3416) }, uRimK: { value: 0.35 }, uEmber: { value: new THREE.Color(5.0, 1.6, 0.25) }, uEmberK: { value: 1 }, uEyeK: { value: 0.3 }, uCandleK: { value: 0.09 }, uDetail: { value: maps ? detailTexture() : null }, uEyeLook: { value: new THREE.Vector3(0, 0, 1) } };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uEmber = uniforms.uEmber; sh.uniforms.uEmberK = uniforms.uEmberK; sh.uniforms.uEyeK = uniforms.uEyeK; sh.uniforms.uCandleK = uniforms.uCandleK;
+    Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n#ifndef USE_ROUGHNESSMAP\nattribute float glow;\n#endif\nvarying float vEmber;\nvarying float vCrown;')
+      .replace('#include <common>', '#include <common>\n#ifndef USE_ROUGHNESSMAP\nattribute float glow;\n#endif\nvarying float vEmber;\nvarying float vCrown;' + (maps ? surfaceVertexPars : ''))
+      .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>' + (maps ? surfaceVertex : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = smoothstep(2.1, 3.1, position.y);\n#ifndef USE_ROUGHNESSMAP\nvEmber = glow;\n#else\nvEmber = 0.0;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nuniform float uEyeK;\nuniform float uCandleK;\nvarying float vEmber;\nvarying float vCrown;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uRimK;\nuniform vec3 uEmber;\nuniform float uEmberK;\nuniform float uEyeK;\nuniform float uCandleK;\nvarying float vEmber;\nvarying float vCrown;' + (maps ? surfacePars : ''))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (maps ? surfaceFragment : ''))
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         #ifdef USE_ROUGHNESSMAP
         // Light sinks into wax and comes out again further on, red furthest: small dents fill with light, the edge of the
         // shadow glows, and thin drips let light through. Wet parts (low roughness: mouth, eye) are left as they are.
-        float tallowThin = 0.0, tallowWax = 0.0; vec3 tallowSoftN = vec3(0.0, 0.0, 1.0);
+        float tallowThin = 0.0, tallowWax = 0.0, tallowBeam = 0.0; vec3 tallowSoftN = vec3(0.0, 0.0, 1.0);
         void RE_Direct_Tallow(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight r) {
+          tallowBeam += max(L.color.r, L.color.g) * smoothstep(-0.2, 0.3, dot(tallowSoftN, L.direction));
           float soft = dot(tallowSoftN, L.direction), sharp = saturate(dot(N, L.direction));
           IncidentLight l = L; l.color *= smoothstep(-0.05, 0.2, soft);      // fine relief may not catch a light that is behind the wax
           RE_Direct_Physical(l, P, N, V, cN, m, r); sharp *= smoothstep(-0.05, 0.2, soft);
-          vec3 wrap = vec3(0.36, 0.21, 0.12) + 0.2 * tallowThin;
+          vec3 wrap = vec3(0.46, 0.25, 0.13) + vec3(0.40, 0.22, 0.12) * tallowThin;
           vec3 through = max((vec3(soft) + wrap) / (1.0 + wrap), 0.0); through *= mix(through, vec3(1.0), 0.4);
           vec3 lit = mix(vec3(sharp), through, vec3(0.72, 0.5, 0.36));
           vec3 back = vec3(1.0, 0.42, 0.16) * tallowThin * tallowThin * 0.7 * pow(saturate(dot(V, -normalize(L.direction + N * 0.35))), 3.0);
           r.directDiffuse += L.color * m.diffuseContribution * RECIPROCAL_PI * (lit - sharp + back) * tallowWax;
+          // the greasy bloom of cold tallow: a broad, soft sheen that ignores the fine relief
+          float bloom = saturate(dot(normalize(mix(tallowSoftN, N, 0.35)), normalize(L.direction + V))); bloom *= bloom; bloom *= bloom; bloom *= bloom;
+          r.directDiffuse += L.color * vec3(1.0, 0.86, 0.66) * (0.020 * bloom + 0.022 * bloom * bloom * bloom) * smoothstep(0.0, 0.3, soft) * tallowWax * smoothstep(0.01, 0.06, m.diffuseContribution.r);
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Tallow
@@ -169,21 +176,20 @@ function makeMaterial(maps = null) {
         #ifdef USE_ROUGHNESSMAP
           // soot and the bottom of the throat swallow light: no grey sheen on black
           float tallowSheen = mix(1.0, 0.03 + 0.97 * smoothstep(0.004, 0.05, diffuseColor.r), smoothstep(0.3, 0.4, texelRoughness.g));
-          reflectedLight.directSpecular *= tallowSheen * mix(1.0, 0.6, tallowWax); reflectedLight.directSpecular /= 1.0 + mix(2.5, 5.0, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
+          reflectedLight.directSpecular *= tallowSheen * mix(1.0, 0.85, tallowWax); reflectedLight.directSpecular /= 1.0 + mix(2.5, 3.6, tallowWax) * max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.b); reflectedLight.indirectSpecular *= tallowSheen;
           // no light reaches the mouth from behind the skull (the lights cast no shadow in there): no bright outline on the tongue
           reflectedLight.directSpecular *= 1.0 - 0.95 * (1.0 - tallowWax) * step(0.12, texelRoughness.g) * smoothstep(0.55, 0.9, 1.0 - saturate(dot(tallowSoftN, normalize(vViewPosition))));
-          // pale wax right in the beam: roll the brightest part off instead of burning out to flat white
-          float tallowBeam = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.03, max(diffuseColor.r, diffuseColor.g));
-          reflectedLight.directDiffuse *= mix(vec3(1.0), mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.89, 0.70), saturate(tallowBeam)), tallowWax) / sqrt(1.0 + (mix(0.8, 8.0, tallowWax)) * tallowBeam * tallowBeam) / (1.0 + 0.07 * tallowBeam * tallowWax);
-          // strong light washes colour out on screen: keep the green, the bruises and the raw red in the beam
-          reflectedLight.directDiffuse = max(vec3(0.0), mix(vec3(dot(reflectedLight.directDiffuse, vec3(0.3, 0.59, 0.11))), reflectedLight.directDiffuse, 1.0 + min(1.5, 0.4 * tallowBeam) * tallowWax));
+          // the eye of the player adapts to the beam as a whole, not to each spot of it: strong light is eased off by how much
+          // of it arrives, so hollows, pores and colours keep their contrast and he never turns to pale clay
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(0.98, 0.97, 0.98), tallowWax) / sqrt(1.0 + pow(tallowBeam / 6.5, 2.0));
+          reflectedLight.directSpecular *= 1.0 / sqrt(1.0 + pow(tallowBeam / 30.0, 2.0));
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // waxy subsurface rim: thin edges glow faintly as if lit from within
         float tallowRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
         #ifdef USE_ROUGHNESSMAP
           float tallowEmber = texelRoughness.b;                      // surface map: R eyeshine (upper half) or thinness (lower), G roughness, B ember
-          float tallowLit = min(0.04 + diffuseColor.r * 3.2, 1.3) * mix(0.1, 1.0, tallowWax);             // neither soot nor the wet mouth glows at the edges
+          float tallowLit = (1.0 - tallowEye) * min(0.04 + diffuseColor.r * 3.2, 1.3) * mix(0.1, 1.0, tallowWax);             // neither soot nor the wet mouth glows at the edges
         #else
           float tallowEmber = vEmber, tallowLit = 0.6 + 0.4 * vColor.r * 2.0;
         #endif
@@ -191,13 +197,22 @@ function makeMaterial(maps = null) {
         // its own candles light the head and shoulders (bind-pose height; no extra light in the scene)
         float tallowUp = 0.55 + 0.45 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * uCandleK * vCrown * tallowUp;
-        // the ember inside it, seen in the open belly, the throat, behind the sealed eye and between the ribs
-        totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber * vec3(1.0, 0.72 + 0.5 * tallowEmber, 0.4 + 0.8 * tallowEmber);      // deep red at the edge, yellow at the heart
         #ifdef USE_ROUGHNESSMAP
-          totalEmissiveRadiance += vec3(0.80, 0.80, 0.52) * uEyeK * max(0.0, texelRoughness.r * 2.0 - 1.0);   // the eye without a lid catches any light there is
+          // wax around a flame lets it through, yellow at the lip and deep orange lower down. On soot it is a coal: a black
+          // crust that has split, bright only in the cracks (belly, throat, behind the sealed eye, between the ribs)
+          float tallowPale = smoothstep(0.035, 0.11, max(diffuseColor.r, diffuseColor.g) / max(diffuse.r, 1e-3)), tallowFace = 0.62 + 0.38 * saturate(dot(normal, normalize(vViewPosition)));
+          totalEmissiveRadiance += mix(vec3(0.80, 0.130, 0.008), vec3(1.0, 0.45, 0.075), smoothstep(0.10, 0.50, tallowEmber)) * 2.1 * uEmberK * pow(tallowEmber, 1.4) * tallowFace * tallowPale * (0.8 + 0.4 * tallowMott);
+          vec3 tallowS; float tallowC = tallowDetail(vec3(9.0), vec3(0.2, 0.2, 0.6), tallowS).a, tallowCrack = 1.0 - smoothstep(0.02, 0.11, abs(tallowC - 0.5));
+          float tallowHot = tallowEmber * tallowEmber * (0.10 + 0.35 * smoothstep(0.4, 0.75, tallowMott) + 1.1 * tallowCrack);
+          totalEmissiveRadiance += uEmber * uEmberK * tallowHot * vec3(1.0, 0.45 + 0.8 * tallowHot, 0.15 + 0.9 * tallowHot) * (1.0 - tallowPale);
+        #else
+          totalEmissiveRadiance += uEmber * uEmberK * tallowEmber * tallowEmber * vec3(1.0, 0.72 + 0.5 * tallowEmber, 0.4 + 0.8 * tallowEmber);
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          totalEmissiveRadiance += (diffuseColor.rgb / max(diffuse.r, 1e-3) * vec3(0.95, 1.0, 0.72) * uEyeK * 0.75) * tallowEye;   // the eye without a lid catches any light there is
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'tallow-wax';
+  mat.customProgramCacheKey = () => (maps ? 'tallow-wax-sculpt' : 'tallow-wax');
   return mat;
 }
 
@@ -207,32 +222,37 @@ function makeFlameMaterial() {
     vertexShader: `
       attribute float aPhase; attribute float aSize;
       uniform float uTime; uniform float uIntensity; uniform float uScale;
-      varying float vFlick; varying float vFade;
+      varying float vFlick; varying float vFade; varying float vSway;
       void main() {
+        vSway = 0.10 * sin(uTime * 4.1 + aPhase * 5.0) + 0.05 * sin(uTime * 9.7 + aPhase);
         float f = 0.75 + 0.18 * sin(uTime * 13.0 + aPhase * 7.0) + 0.12 * sin(uTime * 31.0 + aPhase * 3.0) + 0.08 * sin(uTime * 5.3 + aPhase);
         vFlick = f;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         float dist = -mv.z;
         vFade = exp(-dist * 0.05);
-        gl_PointSize = clamp(aSize * f * (0.85 + 0.25 * uIntensity) * uScale / max(dist, 0.05), 0.0, 96.0);
-        mv.y += 0.29 * gl_PointSize * dist / uScale;   // the flame stands on the end of its wick, whichever way the candle leans
-        mv.z += 0.02;
+        gl_PointSize = clamp(aSize * f * (0.85 + 0.25 * uIntensity) * uScale / max(dist, 0.05), 0.0, 700.0);
+        mv.y += 0.19 * gl_PointSize * dist / uScale;   // the flame stands on the end of its wick, whichever way the candle leans
+        mv.z += 0.006;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       uniform float uIntensity;
-      varying float vFlick; varying float vFade;
+      varying float vFlick; varying float vFade; varying float vSway;
       void main() {
         vec2 uv = gl_PointCoord * 2.0 - 1.0;
-        uv.y = -uv.y;                      // +y up
-        float v = uv.y;                    // -1 bottom .. 1 top
-        float w = mix(0.42, 0.08, clamp((v + 0.6) / 1.6, 0.0, 1.0));
-        float core = exp(-pow(uv.x / (w * 0.55), 2.0) - pow((v + 0.35) / 0.42, 2.0));
-        float body = exp(-pow(uv.x / w, 2.0) - pow((v + 0.1) / 0.75, 2.0));
-        float halo = exp(-dot(uv, uv) * 2.2) * 0.22;
-        vec3 col = vec3(1.0, 0.95, 0.75) * core * 1.6 + vec3(1.0, 0.45, 0.1) * body * 0.9 + vec3(0.9, 0.3, 0.05) * halo;
+        uv.y = -uv.y;                                          // +y up
+        float t = (uv.y + 0.62) / 1.42;                        // 0 = foot of the flame, just under the end of the wick .. 1 = tip
+        float x = uv.x - vSway * max(t, 0.0) * max(t, 0.0), k = clamp(t, 0.0, 1.0);
+        float w = 0.40 * pow(k, 0.55) * pow(1.0 - k, 0.85) + 0.012;                          // a teardrop drawn out to a point
+        float inside = 1.0 - smoothstep(0.45, 1.0, abs(x) / w), on = smoothstep(-0.02, 0.08, t) * smoothstep(1.02, 0.80, t);
+        float body = inside * on;
+        float dark = (1.0 - smoothstep(0.0, 0.55, abs(x) / w)) * (1.0 - smoothstep(0.10, 0.34, t));      // round the wick it barely shines
+        float white = smoothstep(0.16, 0.42, t) * (1.0 - 0.45 * smoothstep(0.6, 1.0, t)) * (1.0 - smoothstep(0.35, 0.95, abs(x) / w));
+        vec2 h = vec2(uv.x, uv.y + 0.08); float halo = exp(-dot(h, h) * 3.4) * 0.16;
+        vec3 col = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.82, 0.48), white) * body * (0.35 + 1.55 * white) * (1.0 - 0.75 * dark)
+          + vec3(0.05, 0.13, 0.45) * body * (1.0 - smoothstep(0.02, 0.24, t)) + vec3(0.9, 0.34, 0.07) * halo;
         float edge = 1.0 - smoothstep(0.6, 1.0, length(uv));   // gone before the sprite's square border
-        float a = (core + body + halo) * edge * vFlick * uIntensity * vFade;
+        float a = (body + halo) * edge * vFlick * uIntensity * vFade;
         if (a < 0.003) discard;
         gl_FragColor = vec4(col * edge * vFlick * uIntensity * vFade, 1.0);
       }`,
@@ -247,15 +267,17 @@ let assetsPromise = null;
 export function loadTallowAssets(url = './assets/models/tallow.glb', onProgress) {
   if (!assetsPromise) {
     assetsPromise = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url, onProgress)).then((gltf) => {
-      let mesh = null; const flames = {};
+      let mesh = null; const flames = {}, eye = {};
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {
         if (o.isSkinnedMesh) mesh = o;
         const m = /^flame_(.+)_\d+$/.exec(o.name); if (m) (flames[m[1]] ||= []).push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+        if (o.name === 'eye_center' || o.name === 'eye_front') eye[o.name] = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
       });
       const { map, normalMap, roughnessMap } = mesh.material;
       for (const t of [map, normalMap, roughnessMap]) t.anisotropy = 4;
-      return (TallowModel.assets = { geometry: mesh.geometry, bones: mesh.skeleton.bones.map((b) => b.name), maps: { map, normalMap, roughnessMap }, flames });
+      const look = markEye(mesh.geometry, eye.eye_center, eye.eye_front);
+      return (TallowModel.assets = { look, geometry: mesh.geometry, bones: mesh.skeleton.bones.map((b) => b.name), maps: { map, normalMap, roughnessMap }, flames });
     }).catch((e) => { console.info('[tallow] sculpted model not loaded, using the procedural one.', e?.message || e); return null; });
   }
   return assetsPromise;
@@ -275,7 +297,7 @@ const CHEST_LEN = 0.92, STOOP = 0.62, NECK_LEN = 0.36, SH_X = 0.235, HIP_X = 0.1
 export class TallowModel {
   constructor() {
     this.rng = mulberry(1931);
-    this.material = makeMaterial(TallowModel.assets?.maps);
+    this.material = makeMaterial(TallowModel.assets?.maps); if (TallowModel.assets) this.material.userData.uniforms.uEyeLook.value.copy(TallowModel.assets.look);
     this.flameMat = makeFlameMaterial();
     this.root = new THREE.Group(); this.root.name = 'TallowMan';
     this.parts = [];
@@ -312,7 +334,7 @@ export class TallowModel {
     const R = this.rng, at = new THREE.Vector3();
     const flames = (bone) => {
       const p = [], ph = [], sz = [];
-      for (const v of A.flames[bone] || []) { at.copy(v).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.05 + R() * 0.03); }
+      for (const v of A.flames[bone] || []) { at.copy(v).sub(_v.setFromMatrixPosition(table[bone].matrixWorld)); p.push(at.x, at.y, at.z); ph.push(R() * 10); sz.push(0.062 + R() * 0.034); }
       return p.length ? this.makeFlames(p, ph, sz, table[bone], bone === 'chest' ? 'flames' : 'flames-' + bone) : null;
     };
     this.flames = flames('chest'); this.headFlames = flames('head');
