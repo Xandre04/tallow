@@ -18,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from wax_sdf import Sculpt, Grid, noise, noise_at, V
 
 OUT = os.path.join(HERE, '..', 'assets', 'models', 'tallow.glb')
-CACHE = '/tmp/bl/high.npz'
+TMP = os.path.join(__import__('tempfile').gettempdir(), 'bl'); os.makedirs(TMP, exist_ok=True)
+CACHE = os.path.join(TMP, 'high.npz')
 
 # ------------------------------------------------------------------ rig (bind pose: upright, arms straight down)
 HIP_Y, THIGH, SHIN, UPPER, FORE, CHEST_LEN, NECK_LEN, SH_X, HIP_X = 1.5, 0.76, 0.72, 0.74, 0.74, 0.92, 0.36, 0.235, 0.1
@@ -510,6 +511,7 @@ def N_(q): return noise_at(q, 0.006, 33, 1.5)
 def high():
     from multiprocessing import get_context
     sculpt()
+    if sys.platform == 'win32': return {k: chunk(k) for k in CHUNKS}                  # no fork on Windows: one piece at a time
     with get_context('fork').Pool(4) as pool: return dict(zip(CHUNKS, pool.map(chunk, CHUNKS, 1)))
 CHUNKS = ['body', 'head', 'hand_P', 'hand_N']
 
@@ -609,7 +611,7 @@ def finish(H, size=2048):
         if attr: vc.layer_name = attr
         K.new((em if attr else bs).outputs[0], out.inputs['Surface'])
         bpy.ops.object.bake(type='EMIT' if attr else 'NORMAL', use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.016, margin=5, use_clear=True, **({} if attr else {'normal_space': 'TANGENT'}))
-        im.filepath_raw = f'/tmp/bl/tallow_{name}.png'; im.file_format = 'PNG'; im.save(); im.pack()
+        im.filepath_raw = os.path.join(TMP, f'tallow_{name}.png'); im.file_format = 'PNG'; im.save(); im.pack()
     # --- material the exporter understands. Surface map: R eyeshine, G roughness, B ember glow (rides in the metalness slot; model.js reads it)
     B = LN.nodes['Principled BSDF']; LN.nodes.remove(tn); tex = {}
     for k, im in imgs.items(): tex[k] = LN.nodes.new('ShaderNodeTexImage'); tex[k].image = im
