@@ -11,7 +11,7 @@
 # weights. Every texel is then walked onto the field itself, which gives its normal, colour and surface -> glTF.
 # Axes are three.js: y up, +z the way it faces, +x its left. The rig numbers must match src/enemy/model.js.
 # Empties named flame_<bone>_<n> mark the wick flames.
-import os, sys
+import os, sys, tempfile
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from wax_sdf import Sculpt, Grid, noise, noise_at, V
@@ -820,7 +820,7 @@ def raw(q):
     return mix(k, lin((0.03, 0.004, 0.004)), deep * 0.96), 0.22 + 0.1 * np.clip(b, 0, 1) + 0.44 * deep
 def N_(q): return noise_at(q, 0.006, 33, 1.5)
 
-CHUNKS = ['body', 'head', 'hand_P', 'hand_N']; TMP = '/dev/shm/tallow'
+CHUNKS = ['body', 'head', 'hand_P', 'hand_N']; TMP = os.path.join('/dev/shm' if os.path.isdir('/dev/shm') else tempfile.gettempdir(), 'tallow')
 
 # ================================================================== GAME MESH
 TRIS = {'body': 16400, 'head': 16700, 'hand_P': 2600, 'hand_N': 2600}
@@ -995,7 +995,7 @@ def finish(pool, H, size=2048):
     print('tris', len(F), 'verts', len(P), 'flames', len(FLAMES), 'wrote', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
 if __name__ == '__main__' and '--none' not in sys.argv:
-    import time; from multiprocessing import get_context; t0 = time.time(); os.makedirs(TMP, exist_ok=True); sculpt()
-    with get_context('fork').Pool(4) as pool:
+    import time; from contextlib import nullcontext; from multiprocessing import get_context; from types import SimpleNamespace; t0 = time.time(); os.makedirs(TMP, exist_ok=True); sculpt()
+    with nullcontext(SimpleNamespace(imap=map, imap_unordered=map)) if sys.platform == 'win32' else get_context('fork').Pool(4) as pool:      # no fork on Windows: one piece at a time
         H = {k: a for k, *a in pool.imap_unordered(chunk, CHUNKS)}; print({k: len(v[1]) for k, v in H.items()}, f'{time.time() - t0:.0f}s'); finish(pool, H)
     print(f'{time.time() - t0:.0f}s')
