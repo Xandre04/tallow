@@ -25,6 +25,7 @@ export const ITEM_KEYS = {
   lantern: ['KeyQ'],           // raise / lower the wind-up lantern (raising it puts the flashlight away)
   wind: ['KeyR'],              // hold: wind the lantern (loud ratchet)
 };
+const BOTTLE_BLOW = { stop: 0.7 }, _hit = new THREE.Vector3();   // a bottle in the ribs rocks the Tallow Man (enemy/moves.js)
 export const ITEM_LIMITS = { bottles: 3, candles: 4 };
 
 // Bottles
@@ -145,10 +146,10 @@ export class Items {
     this.lanternGlass = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false });
     this.lanternBrass = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4a3818, fog: false });
     this.lanternMesh = makeLanternMesh(this.lanternGlass, this.lanternBrass);
-    this.lanternMesh.position.set(0.3, -0.4, -0.62); this.lanternMesh.scale.setScalar(0.62); this.lanternMesh.visible = false;
+    this.lanternMesh.position.set(0.24, -0.42, -0.46); this.lanternMesh.scale.setScalar(0.62); this.lanternMesh.visible = false;
     camera.add(this.lanternMesh);
     this.lanternLight = new THREE.PointLight(LANTERN_COLOR, 0, LANTERN_DIST, 1.6); this.lanternLight.castShadow = false;
-    this.lanternLight.position.set(0.3, -0.2, -0.62);
+    this.lanternLight.position.set(0.24, -0.22, -0.50);
     camera.add(this.lanternLight);
     this.lanternStim = { on: false, carried: true, x: 0, z: 0, range: LANTERN_SENSE_RANGE, level: LANTERN_SENSE_GAIN };
     this.lightStimuli.push(this.lanternStim);
@@ -263,7 +264,7 @@ export class Items {
         if (ny < 0.04) { impact = Math.max(impact, Math.abs(b.v.y)); b.v.y = Math.abs(b.v.y) * 0.3; b.v.x *= 0.6; b.v.z *= 0.6; ny = 0.04; }
         b.p.set(nx, ny, nz);
         // it can hit the Tallow Man too
-        if (en?.enabled && en.position && ny < 2.4 && Math.hypot(nx - en.position.x, nz - en.position.z) < 0.5) impact = BREAK_SPEED + 1;
+        if (en?.enabled && en.position && ny < 2.4 && Math.hypot(nx - en.position.x, nz - en.position.z) < 0.5) { impact = BREAK_SPEED + 1; en.struck?.(b.p, _hit.copy(b.v).multiplyScalar(0.4).clampLength(0, 5), BOTTLE_BLOW, 'bottle'); }
         if (impact >= BREAK_SPEED || b.age > 4) { this.shatter(b); break; }
         if (impact > 0.6) hit = Math.max(hit, impact);
       }
@@ -447,7 +448,7 @@ export class Items {
     if (L.on) {
       // a gentle sway with movement
       const sp = Math.min(1, (p.speed || 0) / 5), tt = this.t;
-      this.lanternMesh.position.set(0.3 + Math.sin(tt * 3.1) * 0.01 * sp, -0.4 + Math.abs(Math.sin(tt * 6.2)) * 0.015 * sp - (L.winding ? 0.03 : 0), -0.62);
+      this.lanternMesh.position.set(0.24 + Math.sin(tt * 3.1) * 0.01 * sp, -0.42 + Math.abs(Math.sin(tt * 6.2)) * 0.015 * sp - (L.winding ? 0.03 : 0), -0.46);
       this.lanternMesh.rotation.z = Math.sin(tt * 3.1) * 0.08 * sp;
       this.lanternMesh.rotation.y = L.winding ? Math.sin(tt * 18) * 0.15 : 0;
     }

@@ -28,6 +28,8 @@ const PAGES = [
         <li>It is drawn to light. A beam pointed its way is a beacon.</li>
         <li>If it hears something it will come and look. Be somewhere else.</li>
         <li>If it finds you, run. It is a little slower than your sprint, but your breath is not endless.</li>
+        <li>In a chase it can leap. It sinks down first: that is your moment to step aside.</li>
+        <li>Cornered, hit it ${k('attack')}: left, right, shove. It throws it back for a few seconds. Then it braces.</li>
       </ul>
     </div>
     <div class="col">

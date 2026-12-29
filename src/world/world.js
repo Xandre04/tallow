@@ -11,6 +11,7 @@ import { FLOOR_ZONES } from '../core/map.js';
 import { ScareDirector } from './scares.js';
 import { loadGeometries } from './assets.js';
 import { HideSpots } from './hideSpots.js';
+import { Barricades } from './barricades.js';
 import { Doors } from './doors.js';
 import { regionAtCell } from '../core/regions.js';
 
@@ -140,6 +141,7 @@ export class World {
     this.buildDressing(rng, open);
     this.buildSigns();
     this.hideSpots = new HideSpots(game, this); this.hideSpots.build(); // tables + vents (before batches merge)
+    this.barricades = new Barricades(game, this); this.barricades.build(); // low benches to vault, before the clutter so nothing leans on them
     this.buildClutter(makeRng(4711), open); // after tables/vents so it keeps off them; own seed so later layout is unchanged
     this.finishBatches();
     this.doors = new Doors(game, this); this.doors.init(); // doors in doorways (src/world/doors.js)

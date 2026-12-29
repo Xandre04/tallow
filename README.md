@@ -49,7 +49,9 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 | W A S D | Move |
 | Mouse | Look (click the game to capture the mouse) |
 | Shift | Sprint (uses stamina) |
-| C or Ctrl | Crouch (toggle) |
+| C or Ctrl | Crouch (toggle). While sprinting: slide |
+| Space | Jump. At a low bench: vault over it. In the air beside a wall: kick off it |
+| Left mouse or X | Hit: left, right, then a shove. It staggers the Tallow Man, it never hurts him |
 | F | Flashlight on/off (the battery drains) |
 | E | Interact: take fuses, batteries, bottles, candles, read notes, hide in / leave a locker, use the lift |
 | G or right mouse | Throw a bottle (carry up to 3): it shatters where it lands and the noise draws the Tallow Man there |
@@ -61,9 +63,9 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 
 All keys can be rebound in Settings > Controls (click a key, press the new one; Reset to defaults restores them).
 **Gamepad** (standard mapping): left stick move, right stick look, LT/L3 sprint, B/R3 crouch, Y/RB flashlight,
-A/X interact, Start pause; D-pad / left stick + A / B drive the menus. No mouse capture needed.
+A/X interact, A jump (when there is nothing to use), RT hit, Start pause; D-pad / left stick + A / B drive the menus. No mouse capture needed.
 **Touch** (phones/tablets, or force with `?touch=1`): left thumb joystick, drag on the right half to look,
-on-screen Run / Crouch / Light / Use buttons and a pause button.
+on-screen Run / Crouch / Light / Use / Jump / Hit buttons and a pause button.
 
 ## How to play
 
@@ -167,11 +169,14 @@ src/core/
   input.js            keyboard, mouse, pointer lock
   debug.js            test hooks, only with ?debug=1
 src/player/player.js  movement, stamina, crouch, flashlight + battery, footstep noise, interaction, lockers, death camera
+src/player/           motion.js (jump, vault, slide, wall kick), gait.js (planted feet), body.js (the visible body and its IK),
+                      melee.js (hits and shoves), move-sfx.js
 src/player/items.js   bottles (throw physics, shatter noise), placed candles + their light pool, wind-up lantern; ITEM_KEYS
 src/world/            level geometry (merged per region), canvas textures, props, lockers, lift, pickups,
                       notes, lamp light pool + flicker, scripted scares
 src/enemy/            brain.js (senses, awareness, patrol/investigate/chase/search state machine; no three.js),
-                      model.js (procedural skinned wax figure + animation), enemy.js (glue)
+                      model.js (procedural skinned wax figure + animation), enemy.js (glue),
+                      moves.js (leap, climbing, hand on the wall, blows), ragdoll.js (physics when he is struck)
 src/audio/            Web Audio synthesis: ambience, footsteps, breathing, heartbeat, positional enemy voice (HRTF),
                       reverb, one-shot effects; mic.js: opt-in microphone hearing
 src/render/post.js    EffectComposer: film grain, vignette, chromatic aberration, grade, fear and scare flashes
@@ -179,7 +184,7 @@ src/world/scares.js   scare director: knock, lamp burst, figure in the corridor,
 src/world/escape.js   the lift ride between taking the lift and the win screen
 src/core/diskSave.js  the last wax-press save in localStorage and the menu's Continue
 src/ui/               menus, settings, HUD, notes, death and win screens (DOM over the canvas)
-assets/models/        tallow.glb (the monster), soul.glb (the trapped souls) and locker.glb, made in
+assets/models/        player.glb (your body, `python blender/player_body.py`), tallow.glb (the monster), soul.glb (the trapped souls) and locker.glb, made in
                       Blender, loaded with GLTFLoader; each has a procedural fallback
 blender/              tallow_man.py, soul.py and locker.py build those files (`pip install bpy scikit-image scipy
                       fast-simplification`, then `python blender/tallow_man.py`); preview.py renders the posed monster with Cycles

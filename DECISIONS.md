@@ -363,3 +363,14 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - After seeing it, the owner asked for a duller eye and "very zombie like. Rotten flesh and wax". The eye is dry and clouded now, with the pupil still showing through. `ROT` in `tallow_man.py` lists the wounds; `decay()` is used by both the sculpt and the paint, so holes and colours always line up. Candles stay clean wax. The shader keeps colour in strong light, so the rot does not wash out to grey in the flashlight.
 - Then: "The Eye looks too much like something overlapped, doesn't look like his skull is melting. Also use all the volumetric stuff and skulls too". Read as: build the head around a real skull volume, melt that, and put more skulls in him. `blender/skull.npz` holds the skull scan as distance volumes (credit in CREDITS.md); `melt()` warps it and `melted()` lays flesh and wax over it, so the socket, the eye and what runs out of it move together.
 - Four victims' skulls are sunk in his chest, back, hips and thigh. They are separate small meshes: cut from the same grid as the wax they came out as lumps. Body and head gave up some triangles for them, so the total stays under the 45,000 the test allows.
+
+## Movement and fighting remake (branch `movement-remake`)
+
+- Asked for: run (gait, foot locking, counter-rotation, overlapping action, additive lean), sprint (stride warping), jump (anticipation, hang time, landing recovery), tricks (motion warping, surface normal, hand IK), fight (inertialization, kinetic chain, active ragdoll), for the player and the Tallow Man both.
+- The player had no body. `player.glb` is new, seen when you look down, run, climb or hit. `player.position.y` stays 0: the height of a jump is `player.motion.height`, so nothing else in the game had to change.
+- "Tricks" was read as vault, slide and wall kick. Seven low benches stand across one lane of the wide corridors to vault; the other lane is always open. They stop only the player: paths and sight lines are the same.
+- Hitting never hurts him. A shove buys about two seconds, then he braces for seven. Swings cost stamina and make noise.
+- He gained a leap in a chase: from 4 to 6.5 m, at least 9 s apart, half a second of warning, the landing spot fixed before he leaves the floor, and 0.85 s to recover. Sprinting away or stepping aside always beats it.
+- He climbs the benches at about half speed. Shoulder, elbow and wrist of a claw swing follow the hips now.
+- `ragdoll.js` runs only while he is reeling. The animation gets its own last pose back every frame, because it does not write every bone.
+- `tools/test-movement.mjs` checks planted feet, hand contact, vault, jump, hits, leap and climbing.

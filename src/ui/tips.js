@@ -36,6 +36,8 @@ export const TIPS = {
   valve: { kinds: ['valve'], dur: 6, text: () => 'The valves open in one order only. Get it wrong and the pipes hammer loud enough to call it. Someone wrote the order down.' },
   keypad: { kinds: ['keypad'], dur: 5, text: () => 'The cage wants a four-digit code. Someone will have written it down.' },
   evac: { kinds: [/evac|plan/i], dur: 5, text: () => `An evacuation plan. ${K('interact')} to study it: it shows where you stand.` },
+  vault: { dur: 5.5, text: () => `${K('jump')} takes you over the low benches at a run. It has to climb them, and that costs it time.` },
+  fight: { dur: 6, text: () => `Cornered, hit it ${K('attack')}: left, right, then a shove that throws it back. You cannot hurt it, only buy a few seconds.` },
   sanity: { dur: 5.5, text: () => 'The dark is wearing on you. Stay near a light for a while to steady your nerves.' },
   phase2: { dur: 5.5, text: () => 'It has changed. It is faster now and hears more. Hide early.' },
 };
@@ -60,7 +62,7 @@ export class Tips {
     ev.on('pickup', ({ kind }) => { if (kind === 'bottle' || kind === 'candle' || kind === 'lantern') this.trigger(kind); });
     ev.on('sanity', ({ level, dir }) => { if (dir === 'down' && level >= 2) this.trigger('sanity'); });
     ev.on('enemyPhase', () => this.trigger('phase2', { delay: 10 }));
-    ev.on('enemyState', ({ state, prev }) => { if (prev === 'chase' && state !== 'chase') this.chaseEndT = this.t; });
+    ev.on('enemyState', ({ state, prev }) => { if (prev === 'chase' && state !== 'chase') { this.chaseEndT = this.t; this.trigger('fight', { delay: 8 }); } });
     this.buildSettings();
   }
 
@@ -137,6 +139,7 @@ export class Tips {
         const it = g.world.getInteractable(p.eye, p.forward);
         const id = it && this.tipForKind(it.kind);
         if (id) this.trigger(id, { ttl: NEAR_TTL });
+        else if (!this.seen.has('vault') && p.motion?.mode === 'ground' && p.motion.vaultable()) this.trigger('vault', { ttl: NEAR_TTL });
       }
     }
 

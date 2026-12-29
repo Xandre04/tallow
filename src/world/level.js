@@ -536,7 +536,7 @@ export class Level {
     const wasHidden = p.isHidden;
     p.position.set(s.x, 0, s.z); p.yaw = s.yaw; p.pitch = 0; p.velocity.set(0, 0, 0); p.speed = 0;
     p.isHidden = false; p.hiddenIn = null; p.isCrouching = false; p.isSprinting = false; p.hideCooldown = 0;
-    p.stamina = 1; p.exhausted = false; p.noise = 0; p.shake = 0; p.deathTime = 0; p.eyeHeight = 1.65;
+    p.stamina = 1; p.exhausted = false; p.noise = 0; p.shake = 0; p.deathTime = 0; p.eyeHeight = 1.65; p.motion.reset(); p.melee.stop(); p.body.reset();
     p.battery = s.battery; p.flashlightOn = s.flashlightOn && s.battery > 0;
     if (wasHidden) g.events.emit('hide', { hidden: false, locker: null });
     getSaves(g).restoreAll(s.systems);
@@ -563,7 +563,7 @@ export class Level {
     b.setState('patrol');
     b.path = null; b.goal = null; b.lookTime = 0; b.pause = 0; b.replanCd = 0;
     b.grace = 12;
-    if (e.mesh) e.mesh.position.y = 0;
+    e.moves?.reset(); if (e.mesh) e.mesh.position.y = 0;
     e.syncMesh?.();
     e.updateDistance?.();
   }

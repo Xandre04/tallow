@@ -88,7 +88,7 @@ export class TouchControls {
     if (key === this.shown) return;
     this.shown = key;
     const show = {
-      sprint: !hidden, crouch: !hidden, holdBreath: hidden, throw: !hidden && inv.bottles > 0, candle: !hidden && inv.candles > 0,
+      sprint: !hidden, crouch: !hidden, jump: !hidden, attack: !hidden, holdBreath: hidden, throw: !hidden && inv.bottles > 0, candle: !hidden && inv.candles > 0,
       lantern: !!inv.lantern && !hidden, wind: !!inv.lantern && !hidden,
     };
     for (const [id, b] of Object.entries(this.btns)) {

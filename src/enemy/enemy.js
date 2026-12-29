@@ -7,6 +7,7 @@ import { patchTallowMaterial, MeltFX } from './melt.js';
 import { EnemyPhase } from './phase.js';
 import { WaxTrails } from './trails.js';
 import { Director } from './director.js';
+import { EnemyMoves } from './moves.js';
 
 const DEATH_DIST = 1.75; // root distance; the hunched pose puts its face ~0.7 m from the camera
 
@@ -51,12 +52,13 @@ export class Enemy {
     this.melt = new MeltFX(g, this.meltU);
     this.phase = new EnemyPhase(g, this, this.meltU);
     this.trails = new WaxTrails(g);
+    this.moves = new EnemyMoves(g, this); this.body = this.moves.body;
     this.syncMesh();
     this.model.update(0, this._anim);
   }
 
   syncMesh() {
-    this.mesh.position.copy(this.position);
+    this.mesh.position.copy(this.position); this.mesh.position.y += this.moves && !this.dying ? this.moves.lift : 0;
     this.mesh.rotation.y = this.brain.yaw;
     this.model.setPixelScale(this.game.renderer.domElement.height || 540, this.game.camera.fov);
   }
@@ -72,7 +74,8 @@ export class Enemy {
     const ph = this.phase;
     ph.update(dt);
     ph.applyMods(this.brain.mods);
-    const b = this.brain, a = this._anim;
+    const b = this.brain, a = this._anim, mv = this.moves;
+    mv.update(dt);
     if (ph.busy) { b.speed = 0; ph.fillAnim(a); } // transforming: it stands and roars
     else {
       this.director?.update(dt);
@@ -83,7 +86,10 @@ export class Enemy {
     this.readMotion(dt, a);
     // close enough to grab: it rears off the floor and claws
     a.lunge = b.state === 'chase' && !ph.busy ? 1 - THREE.MathUtils.smoothstep(this.distanceToPlayer, 2.4, 4.2) : 0;
+    mv.fill(a);
+    this.body.restore();
     this.model.update(dt, a);
+    mv.pose(dt);
     ph.animate();
     this.melt.update(dt, this.position);
     this.trails.update(dt, this.position, b.yaw, b.speed, true);
@@ -100,7 +106,11 @@ export class Enemy {
     a.vx = (dx * c - dz * s) / dt; a.vz = (dx * s + dz * c) / dt; a.turn = dyaw / dt;
   }
 
+  /** A blow lands on him (player/melee.js, items.js). Returns whether it moved him. */
+  struck(point, push, blow, kind) { return this.enabled && this.moves ? this.moves.struck(point, push, blow, kind) : false; }
+
   onPlayerDied() {
+    if (this.moves) { this.moves.reset(); this.body.restore(); this._anim.air = this._anim.floor = null; this._anim.dip = 0; }
     this.dying = true; this.deathT = 0; this.deathLift = Math.max(0, this.game.camera.position.y - 0.42);
     if (this.brain) { this.brain.killed = true; this.brain.speed = 0; }
     if (!this.deathScared) { this.deathScared = true; this.game.events.emit('scare', { kind: 'death' }); }

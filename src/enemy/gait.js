@@ -29,11 +29,12 @@ export class Gait {
 
   /**
    * m: { vx, vz (ground velocity, own frame), turn (rad/s) }
-   * p: { run 0..1, crouch 0..1, hands 0..1 (how much the hands carry it) }
+   * p: { run 0..1, crouch 0..1, hands 0..1 (how much the hands carry it),
+   *      floor(x, z) (height of the ground in the own frame, null = 0), air { u 0..1 } (leaping: nothing is planted) }
    */
   update(dt, m, p) {
     const speed = Math.hypot(m.vx, m.vz), run = p.run;
-    const stride = lerp(clamp(0.75 + speed * 0.62, 0.9, 1.95), 3.3, run);
+    const stride = lerp(clamp(0.75 + speed * 0.62, 0.9, 1.95), clamp(1.5 + speed * 0.44, 2.4, 3.6), run);   // warped to the speed, so the feet keep up without scurrying
     this.duty = lerp(0.63, 0.37, run);
     const wasMoving = this.moving;
     this.moving = speed > (wasMoving ? 0.12 : 0.25);
@@ -44,11 +45,21 @@ export class Gait {
     }
     const rate = this.moving ? speed / stride : 0;
     this.cycle = (this.cycle + rate * dt) % 1;
+    if (p.air) { this.fly(p.air.u); return; }
     this.step(this.feet, dt, m, p, rate);
     this.step(this.hands, dt, m, p, rate);
   }
 
+  /** In a leap the feet are drawn up behind the body, then thrown ahead of it to land; the hands reach. */
+  fly(u) {
+    const e = (a, b) => { const t = clamp((u - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    for (const l of this.feet) { const k = e(0.35 + (l.side > 0 ? 0 : 0.08), 0.95), up = e(0, 0.3); l.x = l.side * 0.2; l.z = lerp(lerp(-0.1, -0.62, up), 0.34 + 0.12 * l.side, k); l.y = 0.42 * up * (1 - k) + 0.16 * Math.sin(Math.PI * k); l.u = 0.6; l.x0 = l.x; l.z0 = l.z; l.t = l.t0 = 0; l.h = l.h0 = 0; }
+    for (const l of this.hands) { l.x = l.side * 0.34; l.z = 1.1; l.y = 0.5; l.u = 0.8; l.x0 = l.x; l.z0 = l.z; l.h = l.h0 = 0; l.t = l.t0 = 0; }
+    this.flew = true;
+  }
+
   step(pair, dt, m, p, rate) {
+    if (this.flew) { if (pair === this.hands) this.flew = false; for (const l of pair) { l.u = -1; l.y = 0; } }        // all fours come down together
     const { run, crouch } = p, duty = this.duty;
     const cos = Math.cos(-m.turn * dt), sin = Math.sin(-m.turn * dt);
     const stance = rate > 0 ? duty / rate : 0;
@@ -59,18 +70,19 @@ export class Gait {
       const nz = l.hand ? lerp(l.side > 0 ? 1.0 : 0.72, 0.98, run) : lerp(l.side > 0 ? 0.1 : -0.08, 0.06, Math.max(run, this.moving ? 1 : 0));
       const reach = l.hand ? 0.55 : 0.62;
       const tx = nx + clamp(m.vx * stance / 2, -0.25, 0.25), tz = nz + clamp(m.vz * stance / 2, -reach, reach);
+      const g = p.floor ? p.floor(l.x, l.z) : 0;
       if (!l.ready || (l.hand && p.hands < 0.02)) { l.x = nx; l.z = nz; l.y = 0; l.u = -1; l.t = 0; l.ready = true; continue; }
 
       if (l.u < 0) {
         // planted: the floor slides back under the body
         const x = l.x - m.vx * dt, z = l.z - m.vz * dt;
         l.x = x * cos + z * sin; l.z = -x * sin + z * cos;
-        l.t = clamp(l.t - m.turn * dt, -0.7, 0.7);          // it keeps pointing where it was put down while the body turns above it
+        l.y = g; l.t = clamp(l.t - m.turn * dt, -0.7, 0.7);          // it keeps pointing where it was put down while the body turns above it
         const c = (this.cycle + l.offset) % 1;
         const off = Math.hypot(l.x - nx, l.z - nz);
         const due = this.moving && c >= duty && c < duty + (1 - duty) * 0.6;
         const correct = !this.moving && other.u < 0 && off > 0.17;
-        if (due || correct || off > 0.95) { l.u = 0; l.x0 = l.x; l.z0 = l.z; l.t0 = l.t; }
+        if (due || correct || off > 0.95) { l.u = 0; l.x0 = l.x; l.z0 = l.z; l.t0 = l.t; l.h0 = l.y; }
       }
       if (l.u >= 0) {
         const swingRate = Math.max(rate / (1 - duty), this.moving ? 0 : 2.6);
@@ -83,7 +95,8 @@ export class Gait {
         // the left foot is picked up high and placed; the right one drags
         const high = l.hand ? lerp(0.12, 0.3, run) : this.moving ? lerp(l.side > 0 ? 0.24 : 0.09, 0.42, run) : 0.09;
         l.y = high * Math.sin(Math.PI * Math.pow(u, 0.8));
-        if (l.u >= 1) { l.u = -1; l.y = 0; if (!l.hand) this.footfalls++; }
+        if (p.floor) { const to = p.floor(tx, tz), k = u * u * (3 - 2 * u); l.y = Math.max(lerp(l.h0 || 0, to, k) + l.y * 1.35, g + 0.05); }       // over whatever is in the way
+        if (l.u >= 1) { l.u = -1; l.y = p.floor ? p.floor(l.x, l.z) : 0; if (!l.hand) this.footfalls++; }
       }
     }
   }

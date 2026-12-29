@@ -633,7 +633,7 @@ export class TallowModel {
     const crawl = run * (1 - lu), prop = sn * still * (1 - re);            // hands on the floor: running on them, or leaning while it listens
     const g = this.gait, mo = this._motion, gp = this._gaitPose;
     mo.vx = a.vx ?? 0; mo.vz = a.vz ?? speed; mo.turn = turn;
-    gp.run = run; gp.crouch = Math.max(sn, rear); gp.hands = Math.max(crawl, prop);
+    gp.run = run; gp.crouch = Math.max(sn, rear); gp.hands = Math.max(crawl, prop); gp.floor = a.floor || null; gp.air = a.air || null;
     g.update(dt, mo, gp);
     const bounce = g.bounce() * mv, sway = g.sway() * mv, swing = g.swing() * mv;
     const limp = Math.max(0, -sway) * stalk;                               // weight sinking onto the bad right leg
@@ -670,16 +670,16 @@ export class TallowModel {
     const tug = re * Math.pow(Math.max(0, Math.sin(t * 6.5)), 3);          // hauling at a locker door
     this.hips.position.x = 0.055 * sway * (1 - 0.6 * run) + shift;
     this.hips.position.z = 0.02 * still * Math.sin(t * 0.31) - 0.08 * tug;
-    let hy = lerp(1.33, 1.2, run) + 0.02 * breath * still - 0.27 * sn * still - 0.03 * sn * mv - 0.05 * rear - 0.05 * re + 0.06 * lu
+    let hy = lerp(1.33, 1.2, run) + 0.02 * breath * still - 0.27 * sn * still - 0.03 * sn * mv - 0.05 * rear - 0.05 * re + 0.06 * lu - (a.dip || 0)
       + bounce * lerp(0.03, -0.075, run) - 0.055 * limp;
     for (const f of g.feet) if (f.u < 0) {                                  // never higher than a planted leg can reach
       const dx = f.x - this.hips.position.x - f.side * HIP_X, dz = f.z - this.hips.position.z;
-      hy = Math.min(hy, 0.02 + ANKLE + Math.sqrt(Math.max(0.5, LEG_MAX * LEG_MAX - dx * dx - dz * dz)));
+      hy = Math.min(hy, f.y + 0.02 + ANKLE + Math.sqrt(Math.max(0.5, LEG_MAX * LEG_MAX - dx * dx - dz * dz)));
     }
     this.hipY += (hy - this.hipY) * kf(22, dt || 1);
     this.hips.position.y = this.hipY;
     this.hips.rotation.z = -0.05 * sway * (1 - run) + 0.07 * limp - 0.6 * shift - 0.035 * tn * run;
-    this.hips.rotation.y = -0.13 * swing * (1 - 0.3 * run);
+    this.hips.rotation.y = -0.13 * swing * (1 - 0.3 * run) + 0.24 * lu * Math.sin(t * 8.5 + 1.15);      // a claw swing starts here, then ribs, shoulder, elbow, wrist
 
     // torso: stooped, folding forward onto the arms in the chase, rearing up when it threatens; the shoulders turn
     // against the hips, lean into a turn and trail behind a start or a stop
@@ -688,7 +688,7 @@ export class TallowModel {
     const stoop = STOOP + 0.33 * sn + 0.08 * limp + 0.66 * run - 0.3 * lu + 0.05 * mv * al - 0.12 * rear + 0.035 * breath + 0.2 * re - 0.22 * tug + pull;
     this.chest.rotation.x = stoop - 0.03 * bounce * (1 - run) + 0.1 * run * Math.cos((g.cycle - 0.12) * Math.PI * 4);
     this.chest.rotation.z = 0.07 * (1 - run) + 0.03 * sway * (1 - run) - 0.09 * limp + 0.8 * shift - 0.05 * tn * (0.4 + 0.6 * run) + C.ch;
-    this.chest.rotation.y = 0.24 * swing * (1 - 0.35 * run) + 0.06 * tn * (1 - run) + sn * still * 0.22 * Math.sin(t * 0.55) + 0.3 * lu * Math.sin(t * 8.5);
+    this.chest.rotation.y = 0.24 * swing * (1 - 0.35 * run) + 0.06 * tn * (1 - run) + sn * still * 0.22 * Math.sin(t * 0.55) + 0.34 * lu * Math.sin(t * 8.5 + 0.65);
     const bx = 1 + 0.045 * breath, by = 1 - 0.01 * breath, bz = 1 + 0.06 * breath;
     this.chest.scale.set(bx, by, bz);
     this.neck.scale.set(1 / bx, 1 / by, 1 / bz);                         // only the ribs swell
@@ -744,13 +744,13 @@ export class TallowModel {
       const hang = this.armS[i].update(-0.21 * s * swing * (1 - run) - 1.2 * pull + 0.03 * Math.sin(t * 1.3 + s * 2), dt);
       const late = this.foreS[i].update(hang * 1.5, dt);
       const up = 1.75 + 0.1 * Math.sin(t * 1.9 + s) + 0.04 * Math.sin(t * 11 + s * 2);
-      const claw = Math.sin(t * 8.5 + (s > 0 ? 0 : Math.PI)), hit = Math.max(0, claw);
+      const claw = Math.sin(t * 8.5 + (s > 0 ? 0 : Math.PI)), hit = Math.max(0, claw), whip = Math.max(0, Math.sin(t * 8.5 - 0.55 + (s > 0 ? 0 : Math.PI))), last = Math.max(0, Math.sin(t * 8.5 - 1.0 + (s > 0 ? 0 : Math.PI)));
       let wa = lerp(hang, 0.6, run); wa = lerp(wa, up, rear); wa = lerp(wa, 1.3 - 0.25 * tug, re); wa = lerp(wa, 1.2 + 0.4 * claw, lu);
       if (frozen && i === 0) return;                                        // one arm hangs in the air while it is stopped
       let shx = -this.chest.rotation.x - wa - C.sh[i] * 0.3;
       let shz = s * (0.07 + 0.5 * rear + 0.05 * run + 0.04 * sn + 0.12 * lu * hit + C.sh[i]) - (this.chest.rotation.z + this.hips.rotation.z) * 0.7 * (1 - rear);
-      let elx = Math.min(-0.04, -0.13 - Math.max(-0.1, late - hang) * 0.8 - 0.35 * rear - 0.45 * re - 0.35 * tug - 0.3 * lu - 0.5 * lu * hit + C.el[i]);
-      let wrx = -0.12 - 0.35 * rear - 0.4 * lu * hit + 0.05 * Math.sin(t * 2.3 + s) + (late - hang) * 0.8 + C.wr[i];
+      let elx = Math.min(-0.04, -0.13 - Math.max(-0.1, late - hang) * 0.8 - 0.35 * rear - 0.45 * re - 0.35 * tug - 0.3 * lu - 0.6 * lu * whip + C.el[i]);
+      let wrx = -0.12 - 0.35 * rear - 0.55 * lu * last + 0.05 * Math.sin(t * 2.3 + s) + (late - hang) * 0.8 + C.wr[i];
       // hands on the floor: running in the chase, one ahead of the other while it listens
       const w = sm(clamp(Math.max(crawl, prop), 0, 1)) * (1 - D);
       const upper = UPPER * am.sh.scale.y, fore = FORE * am.sh.scale.y * am.el.scale.y; // longer in the second form

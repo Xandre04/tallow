@@ -22,6 +22,9 @@ const DIR_WORD = { left: 'to the left', right: 'to the right', ahead: 'ahead', b
 // sfx name -> caption. text may be a function of the distance in metres (or null when non-positional).
 const SFX_CAPTIONS = {
   enemyStep: { text: (d) => d < 7 ? 'Heavy footsteps nearby' : d < 18 ? 'Heavy footsteps' : 'Distant heavy footsteps', cd: 4, pr: 2, at: 'enemy' },
+  tkLoad: { text: 'It growls, low to the floor', cd: 3, pr: 4, at: 'enemy' },
+  tkLand: { text: 'It crashes down', cd: 2, pr: 3, at: 'enemy' },
+  tkClimb: { text: 'Wood creaks as it climbs', cd: 4, pr: 2, at: 'enemy' },
   sniff: { text: (d) => d < 8 ? 'Wet sniffing, close' : 'Something sniffing', cd: 6, pr: 2, at: 'enemy' },
   howl: { text: (d) => d > 18 ? 'Distant roar' : 'Roar', cd: 3, pr: 3 },
   chase: { text: 'Shrieking roar', cd: 3, pr: 4, at: 'enemy' },

@@ -308,14 +308,14 @@ export class UI {
   }
 
   // ---------- HUD ----------
-  setPrompt(text) {
+  setPrompt(text, action = 'interact') {
     if (text === this.prompt) return;
     this.prompt = text;
     const el = this.el?.prompt; if (!el) return;
     if (text) {
       const m = /^\s*\[(.+?)\]\s*(.*)$/.exec(text);
       el.replaceChildren();
-      const key = document.createElement('span'); key.className = 'key'; key.textContent = m ? m[1] : (this.game.input?.promptLabel?.('interact') || 'E');
+      const key = document.createElement('span'); key.className = 'key'; key.textContent = m ? m[1] : (this.game.input?.promptLabel?.(action) || 'E');
       el.append(key, document.createTextNode(' ' + (m ? m[2] : text)));
       el.classList.add('on');
     } else el.classList.remove('on');

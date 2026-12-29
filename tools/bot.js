@@ -25,6 +25,7 @@ window.__bot = (function () {
     const yaw = Math.atan2(-dx, -dz); let d = yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     P.yaw += d * Math.min(1, dt * 8); P.pitch *= 0.9;
     if (Math.abs(d) < 0.8) k.add('KeyW');
+    if (P.motion?.vaultable() && P.motion.mode === 'ground' && Math.abs(d) < 0.5 && !P.exhausted) g.input.pressed.add('Space'); // over a barricade
     if (bot.sprint && P.stamina > 0.1) k.add('ShiftLeft');
     return false;
   }

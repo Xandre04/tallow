@@ -2,10 +2,19 @@
 import * as THREE from 'three';
 import { QUALITY } from '../core/settings.js';
 import { CameraFx } from './cameraFx.js';
+import { registerAction } from '../core/actions.js';
+import { kf } from '../core/anim.js';
+import { PlayerMotion, RADIUS } from './motion.js';
+import { PlayerGait } from './gait.js';
+import { PlayerBody } from './body.js';
+import { Melee } from './melee.js';
+import { installMoveSounds } from './move-sfx.js';
+
+registerAction('jump', 'Jump / vault / wall kick', ['Space'], { pad: [0], touch: true, touchLabel: 'Jump' });
+registerAction('attack', 'Hit / shove', ['Mouse0', 'KeyX'], { pad: [7], touch: true, touchLabel: 'Hit' });
 
 const WALK = 2.6, SPRINT = 5.0, CROUCH = 1.3;
-const RADIUS = 0.35, EYE = 1.65, EYE_CROUCH = 1.0;
-const STEP_LEN = { walk: 2.0, sprint: 2.7, crouch: 1.4 };
+const EYE = 1.65, EYE_CROUCH = 1.0, EYE_SLIDE = 0.78;
 const NOISE_RADIUS = { crouch: 2, walk: 7, sprint: 18 };
 // Metal plate and puddles carry further than packed concrete.
 const SURFACE_LOUDNESS = { tile: 1, concrete: 0.85, wood: 1.1, metal: 1.4, wet: 1.2 };
@@ -28,11 +37,11 @@ export class Player {
     this.flashlightOn = true; this.battery = 1;
     this.noise = 0;
     this.eyeHeight = EYE;
-    this.stepAcc = 0; this.bob = 0;
     this.hideCooldown = 0;
     this.deathTime = 0;
     this.shake = 0;
     this.camFx = new CameraFx(this); // breathing sway + fear tremor, scaled by settings.cameraShake
+    this.gait = new PlayerGait(); this.motion = new PlayerMotion(this); this.body = new PlayerBody(this); this.melee = new Melee(this);
     this.breathHeld = false; this.crawlSpeed = 0; this.hiding = null; // set by world/hideSpots.js
   }
 
@@ -59,6 +68,10 @@ export class Player {
     this.applyQuality();
     this.game.events.on('settingsChanged', ({ key }) => { if (key === 'quality') this.applyQuality(); });
     this.game.events.on('stateChanged', ({ state }) => { if (state === 'dead') this.deathTime = 0; });
+    this.body.yaw = this.yaw + Math.PI;
+    await this.body.init(); installMoveSounds(this.game);
+    // the click or key that closed a menu or a note is not a punch or a jump
+    this.game.events.on('stateChanged', ({ state }) => { if (state === 'playing') { this.game.input.pressed.delete('Space'); this.game.input.pressed.delete('Mouse0'); } });
     this.updateCamera(0);
   }
 
@@ -85,7 +98,9 @@ export class Player {
 
     // --- toggles ---
     if (input.actionPressed('flashlight')) this.toggleFlashlight();
-    if (!this.isHidden && input.actionPressed('crouch')) this.isCrouching = !this.isCrouching;
+    const crouchKey = !this.isHidden && input.actionPressed('crouch'), M = this.motion;
+    let slide = false;
+    if (crouchKey) { if (this.isSprinting && this.speed > 3.8 && M.mode === 'ground') slide = true; else if (M.grounded) this.isCrouching = !this.isCrouching; }
     this.hideCooldown = Math.max(0, this.hideCooldown - dt);
 
     // --- movement ---
@@ -100,42 +115,32 @@ export class Player {
     if (this.isSprinting) { this.stamina -= STAMINA_DRAIN * dt; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; } }
     else { this.stamina = Math.min(1, this.stamina + STAMINA_REGEN * dt * (moving ? 0.6 : 1)); if (this.stamina > 0.35) this.exhausted = false; }
 
-    const maxSpeed = this.isCrouching ? CROUCH : this.isSprinting ? SPRINT : (this.exhausted ? WALK * 0.75 : WALK);
+    const maxSpeed = (this.isCrouching ? CROUCH : this.isSprinting ? SPRINT : (this.exhausted ? WALK * 0.75 : WALK)) * this.melee.slow;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     // camera looks down -z at yaw 0
     const wishX = (-sin * fwd + cos * side), wishZ = (-cos * fwd - sin * side);
     const len = Math.hypot(wishX, wishZ) || 1;
     const mag = Math.min(1, Math.hypot(fwd, side)); // analog sticks walk slower when pushed part-way
-    const tx = moving ? wishX / len * maxSpeed * mag : 0, tz = moving ? wishZ / len * maxSpeed * mag : 0;
-    const accel = moving ? 10 : 12;
-    const k = 1 - Math.exp(-accel * dt);
-    this.velocity.x += (tx - this.velocity.x) * k;
-    this.velocity.z += (tz - this.velocity.z) * k;
-    this.speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const wish = this._wish ||= { x: 0, z: 0, k: 0, jump: false, slide: false };
+    wish.x = moving ? wishX / len * maxSpeed * mag : 0; wish.z = moving ? wishZ / len * maxSpeed * mag : 0;
+    wish.k = kf(moving ? 10 : 12, dt); wish.slide = slide;
+    // on a gamepad A both uses things and jumps: what is in front of you wins
+    wish.jump = input.actionPressed('jump') && !(this.facing && input.actionPressed('interact'));
 
     if (!this.isHidden) {
-      // Sub-step to avoid tunnelling
-      const steps = Math.max(1, Math.ceil(this.speed * dt / (RADIUS * 0.5)));
-      for (let i = 0; i < steps; i++) {
-        let x = this.position.x + this.velocity.x * dt / steps, z = this.position.z + this.velocity.z * dt / steps;
-        const r = g.grid.resolveCircle(x, z, RADIUS);
-        this.position.x = r.x; this.position.z = r.z;
-      }
-      // Footsteps + noise
-      if (this.speed > 0.4) {
-        const kind = this.isCrouching ? 'crouch' : this.isSprinting ? 'sprint' : 'walk';
-        this.stepAcc += this.speed * dt;
-        this.bob += this.speed * dt * (Math.PI / STEP_LEN[kind]) ;
-        if (this.stepAcc >= STEP_LEN[kind] * 0.5) {
-          this.stepAcc = 0;
-          const surface = g.world.getFloorType?.(this.position.x, this.position.z) || 'tile';
+      M.update(dt, wish);
+      this.body.updateYaw(dt);
+      if (M.mode === 'ground') {
+        this.gait.update(dt, this.position.x + this.body.hipX, this.position.z + this.body.hipZ, this.body.yaw, this.velocity.x + (M.stepX || 0) * 0.6, this.velocity.z + (M.stepZ || 0) * 0.6, this.isCrouching ? 1 : 0);
+        // Footsteps + noise, at the moment a boot comes down
+        if (this.gait.landed) {
+          const kind = this.isCrouching ? 'crouch' : this.isSprinting ? 'sprint' : 'walk', surface = this.surface;
           g.events.emit('footstep', { x: this.position.x, z: this.position.z, kind, surface });
           g.events.emit('noise', { x: this.position.x, z: this.position.z, radius: NOISE_RADIUS[kind] * (SURFACE_LOUDNESS[surface] || 1), source: kind === 'sprint' ? 'sprint' : 'step' });
         }
-      } else {
-        this.stepAcc = Math.min(this.stepAcc, STEP_LEN.walk * 0.4);
-      }
-    }
+      } else this.gait.air = true;
+      this.melee.update(dt);
+    } else { this.velocity.set(0, 0, 0); this.speed = 0; }
     const targetNoise = this.isHidden ? 0 : this.speed < 0.4 ? 0 : this.isCrouching ? 0.1 : this.isSprinting ? 1 : 0.4;
     this.noise += (targetNoise - this.noise) * (1 - Math.exp(-6 * dt));
 
@@ -149,8 +154,10 @@ export class Player {
     this.updateCamera(dt);
 
     // --- interaction ---
-    const it = g.world.getInteractable(this.eye, this.forward);
-    g.ui.setPrompt(it ? it.prompt : null);
+    const it = M.mode === 'vault' ? null : g.world.getInteractable(this.eye, this.forward);
+    this.facing = it;
+    const over = !it && !this.isHidden && M.mode === 'ground' && M.vaultable();
+    if (over) g.ui.setPrompt('Vault', 'jump'); else g.ui.setPrompt(it ? it.prompt : null);
     if (it && input.actionPressed('interact')) it.interact();
     else if (this.isHidden && input.actionPressed('interact')) this.exitLocker();
 
@@ -175,22 +182,30 @@ export class Player {
   }
 
   updateCamera(dt, noBob = false) {
-    const target = this.isHidden ? (this.hiddenIn?.eyeHeight ?? EYE - 0.05) : this.isCrouching ? EYE_CROUCH : EYE;
+    const M = this.motion, target = this.isHidden ? (this.hiddenIn?.eyeHeight ?? EYE - 0.05) : M.mode === 'slide' ? EYE_SLIDE : this.isCrouching ? EYE_CROUCH : EYE;
     const fx = this.camFx.update(dt, noBob);
-    if (!noBob) this.eyeHeight += (target - this.eyeHeight) * (1 - Math.exp(-10 * dt));
-    const bobAmt = noBob || this.isHidden ? 0 : Math.min(this.speed / SPRINT, 1) * (this.isSprinting ? 0.06 : 0.035) * fx.scale;
-    const by = Math.abs(Math.sin(this.bob)) * bobAmt, bx = Math.cos(this.bob) * bobAmt * 0.5;
+    if (!noBob) this.eyeHeight += (target - this.eyeHeight) * (1 - Math.exp(-(M.mode === 'slide' ? 15 : 10) * dt));
+    // the head rides on the body: the same rhythm that moves the hips, the springs of the jump, the blow
+    let by = 0, bx = 0, roll = 0, pitch = 0, yaw = 0;
+    if (!noBob && !this.isHidden) {
+      this.body.rhythm(dt);
+      const kick = this.melee.cam, s = fx.scale;
+      by = (this.body.bob + M.camY) * s; bx = -this.body.sway * s;
+      roll = (M.roll + kick.roll - 0.012 * this.gait.sway() * (this.body.onK || 0) * this.gait.run - this.body.leanS.x * 0.16) * s; pitch = (M.pitch + kick.pitch) * s; yaw = kick.yaw * s;
+    }
     const cam = this.game.camera;
-    cam.position.set(this.position.x + bx * Math.cos(this.yaw), this.eyeHeight + by + fx.y, this.position.z - bx * Math.sin(this.yaw));
+    cam.position.set(this.position.x + bx * Math.cos(this.yaw), this.eyeHeight + (noBob ? 0 : M.height) + by + fx.y, this.position.z - bx * Math.sin(this.yaw));
     // camera shake (scares)
     let sp = 0, sy = 0;
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); const a = this.shake * 0.03 * fx.scale; sp = (Math.random() - 0.5) * a; sy = (Math.random() - 0.5) * a; }
-    _e.set(this.pitch + sp + fx.pitch, this.yaw + sy + fx.yaw, fx.roll, 'YXZ');
+    _e.set(this.pitch + sp + fx.pitch + pitch, this.yaw + sy + fx.yaw + yaw, fx.roll + roll, 'YXZ');
     cam.quaternion.setFromEuler(_e);
     this.eye.copy(cam.position);
     this.forward.set(0, 0, -1).applyQuaternion(cam.quaternion);
-    // Flashlight: sway a little behind the view, flicker when battery low.
-    const fl = this.flashlight;
+    this.body.update(noBob ? 0 : dt);
+    // Flashlight: sway a little behind the view and with the arm that carries it, flicker when battery low.
+    const fl = this.flashlight, sw = noBob ? 0 : fx.scale, pump = this.gait.run * (this.body.onK || 0);
+    fl.target.position.set(0.05 + sw * (0.22 * this.gait.swing() * pump + this.body.lagX.x * 1.5), -0.2 + sw * (0.16 * this.gait.bounce() * pump - this.body.lagY.x * 1.5), -5);
     let I = 0;
     if (this.flashlightOn) {
       // the eye adapts: a wall or the floor right in front would wash out to white, so the beam eases off up close
@@ -217,6 +232,9 @@ export class Player {
     return d;
   }
 
+  /** What the floor under the player sounds like. */
+  get surface() { return this.game.world.getFloorType?.(this.position.x, this.position.z) || 'tile'; }
+
   toggleFlashlight() {
     if (!this.flashlightOn && this.battery <= 0) { this.game.events.emit('message', { text: 'No battery.', duration: 2 }); this.game.events.emit('flashlight', { on: false, empty: true }); return; }
     this.flashlightOn = !this.flashlightOn;
@@ -229,6 +247,7 @@ export class Player {
 
   enterLocker(locker) {
     if (this.isHidden || this.hideCooldown > 0) return;
+    this.motion.reset(); this.melee.stop();
     this.isHidden = true; this.hiddenIn = locker; this.hideCooldown = 0.6;
     this.returnPos = this.position.clone();
     this.position.set(locker.position.x, 0, locker.position.z);
@@ -246,7 +265,7 @@ export class Player {
     this.isHidden = false; this.hiddenIn = null; this.hideCooldown = 0.6;
     const out = locker.position.clone().addScaledVector(locker.facing, 1.6);
     const r = this.game.grid.resolveCircle(out.x, out.z, RADIUS);
-    this.position.set(r.x, 0, r.z);
+    this.position.set(r.x, 0, r.z); this.motion.reset(); this.body.reset();
     this.game.events.emit('hide', { hidden: false, locker });
     this.game.events.emit('noise', { x: this.position.x, z: this.position.z, radius: 4, source: 'locker' });
   }

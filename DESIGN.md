@@ -63,6 +63,8 @@ frame only while `game.state === 'playing'`, except `ui.update(dt)` and `audio.u
 |---|---|---|
 | `noise` | `{x, z, radius, source}` radius in metres the sound carries; source 'step'/'sprint'/'land'/'locker'/'item'/'world' | player, world |
 | `footstep` | `{x, z, kind: 'walk'|'sprint'|'crouch'}` | player |
+| `playerMove` | `{kind: 'jump'|'land'|'vault'|'slide'|'kick'|'swing'|'hit', x, z}` | player |
+| `enemyLeap` | `{phase: 'load'|'air'|'land'}` | enemy |
 | `flashlight` | `{on}` | player |
 | `flashlightEmpty` | `{}` | player |
 | `pickup` | `{kind: 'fuse'|'battery'|'note', id, x, z}` | world (after updating progress) |
