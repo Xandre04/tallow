@@ -102,7 +102,7 @@ export class EnemyMoves {
     this.body.store();
     const e = this.e; e.syncMesh();
     this.hand(dt); this.all.apply(dt);
-    this.body.update(dt, (x, z) => this.game.world?.barricades?.heightAt(x, z) || 0);
+    this.body.update(dt, (x, z) => this.game.world?.barricades?.heightAt(x, z) || 0, this.game.player.isHidden ? null : this.game.player.position);
   }
 
   /** The arm on the wall side reaches out and lays the hand flat on it; it stays on that spot while he walks past. */

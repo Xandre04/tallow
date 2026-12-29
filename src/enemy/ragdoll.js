@@ -55,15 +55,16 @@ export class Ragdoll {
   strengthLost() { return this.on ? this.slack * (1 - ease(this.t, this.holdT, this.holdT + this.rec)) : 0; }
 
   /** After the animation, before anything hangs on the bones. `floor(x, z)`: height of what he stands on. */
-  update(dt, floor) {
+  update(dt, floor, avoid = null) {
     if (!this.on || dt <= 0) return;
     this.read(dt); this.t += dt;
     const lost = this.strengthLost(), s = 1 - lost, P = this.P, n = Math.min(8, Math.max(1, Math.round((this.left + dt) / H))), h = Math.min(H * 1.5, dt / n);
     for (let k = 0; k < n; k++) {
       const back = (n - 1 - k) * h;
       for (let i = 0; i < P.length; i++) {
-        const p = P[i], leg = i >= KNL, m = leg ? 0.35 + 0.65 * s : s, K = p.k * m * m, D = 2 * 0.52 * Math.sqrt(K) + 0.7;
-        p.p.copy(p.x); _v.copy(p.t).addScaledVector(p.tv, -back).sub(p.x).multiplyScalar(K).addScaledVector(_w.copy(p.tv).sub(p.v), D); if (!leg) _v.y -= 7.5 * lost;
+        const p = P[i], leg = i >= KNL, core = i <= SHL || i === SHR, m = leg ? 0.35 + 0.65 * s : core ? 0.5 + 0.5 * s : s,       // the trunk never quite lets go, or he would drop on his face
+          K = p.k * m * m, D = 2 * 0.52 * Math.sqrt(K) + 0.7;
+        p.p.copy(p.x); _v.copy(p.t).addScaledVector(p.tv, -back).sub(p.x).multiplyScalar(K).addScaledVector(_w.copy(p.tv).sub(p.v), D); if (!leg) _v.y -= (core ? 1.5 : 7.5) * lost;
         p.v.addScaledVector(_v, h); p.x.addScaledVector(p.v, h);
       }
       for (let it = 0; it < 4; it++) for (let i = 0; i < this.links.length; i++) {
@@ -73,6 +74,7 @@ export class Ragdoll {
       for (const p of P) {
         const y = p.r + (floor ? floor(p.x.x, p.x.z) : 0); if (p.x.y < y) { p.x.y = y; }
         if (this.grid) { const r = this.grid.resolveCircle(p.x.x, p.x.z, p.r); p.x.x = r.x; p.x.z = r.z; }
+        if (avoid) { const dx = p.x.x - avoid.x, dz = p.x.z - avoid.z, d = Math.hypot(dx, dz), R = 0.24 + p.r; if (d < R && d > 1e-4) { p.x.x += dx / d * (R - d); p.x.z += dz / d * (R - d); } }     // nor through you
         p.v.copy(p.x).sub(p.p).multiplyScalar(1 / h).clampLength(0, 14);
       }
     }

@@ -146,7 +146,7 @@ export class Items {
     this.lanternGlass = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false });
     this.lanternBrass = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4a3818, fog: false });
     this.lanternMesh = makeLanternMesh(this.lanternGlass, this.lanternBrass);
-    this.lanternMesh.position.set(0.24, -0.42, -0.46); this.lanternMesh.scale.setScalar(0.62); this.lanternMesh.visible = false;
+    this.lanternMesh.position.set(0.24, -0.37, -0.46); this.lanternMesh.scale.setScalar(0.62); this.lanternMesh.visible = false;
     camera.add(this.lanternMesh);
     this.lanternLight = new THREE.PointLight(LANTERN_COLOR, 0, LANTERN_DIST, 1.6); this.lanternLight.castShadow = false;
     this.lanternLight.position.set(0.24, -0.22, -0.50);
@@ -448,7 +448,7 @@ export class Items {
     if (L.on) {
       // a gentle sway with movement
       const sp = Math.min(1, (p.speed || 0) / 5), tt = this.t;
-      this.lanternMesh.position.set(0.24 + Math.sin(tt * 3.1) * 0.01 * sp, -0.42 + Math.abs(Math.sin(tt * 6.2)) * 0.015 * sp - (L.winding ? 0.03 : 0), -0.46);
+      this.lanternMesh.position.set(0.24 + Math.sin(tt * 3.1) * 0.01 * sp, -0.37 + Math.abs(Math.sin(tt * 6.2)) * 0.015 * sp - (L.winding ? 0.03 : 0), -0.46);
       this.lanternMesh.rotation.z = Math.sin(tt * 3.1) * 0.08 * sp;
       this.lanternMesh.rotation.y = L.winding ? Math.sin(tt * 18) * 0.15 : 0;
     }

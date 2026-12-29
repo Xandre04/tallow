@@ -241,7 +241,7 @@ export class PlayerBody {
       a.th.quaternion.setFromEuler(_e.set(0.25 * h.thumb, 0, -s * h.thumb * 0.75));
     }
     const it = p.game.items; this.torch.visible = !(it?.lantern?.on);
-    this.torch.userData.lens.color.setRGB(1, 0.94, 0.8).multiplyScalar(p.flashlightOn ? 1.6 : 0.06);
+    this.torch.userData.lens.color.setRGB(1, 0.94, 0.8).multiplyScalar(p.flashlightOn ? 0.75 : 0.05);
   }
 
   /** What hand i has to do with the world right now. Fills h.pos / h.quat / h.pole and returns a name for it ('' = just swing). */
@@ -270,10 +270,10 @@ export class PlayerBody {
       _f.set(0, -0.35, -0.65).addScaledVector(_w.set(-1, 0, 0), 0.75).applyQuaternion(cam.quaternion); handQuat(s, _f, _w.set(-0.6, -0.55, 0.45).applyQuaternion(cam.quaternion), h.quat);
       h.pos.copy(_v).sub(_w.set(0.022, -0.105, 0).applyQuaternion(h.quat)); h.wantCurl = 1.3; h.wantThumb = 0.8; return 'lantern';
     }
-    if (s < 0 && p.flashlightOn && (m.mode === 'ground' || m.mode === 'air') && run < 0.55) {
-      const b = Math.sin(g.cycle * Math.PI * 4) * 0.008 * K, x = 0.225 + this.lagX.x * 0.6 + 0.010 * g.sway() * K, y = -0.265 - this.lagY.x * 0.6 + b + 0.004 * Math.sin(this.time * 1.7) - 0.05 * ease(m.recover) - (m.mode === 'air' ? 0.03 : 0);
-      h.pos.set(x, y, -0.37 - 0.01 * Math.sin(this.time * 1.1)).applyMatrix4(cam.matrixWorld);
-      _f.set(-0.30, 0.10 + this.lagY.x, -0.95).applyQuaternion(cam.quaternion); handQuat(s, _f, _w.set(-0.93, -0.30, 0.2).applyQuaternion(cam.quaternion), h.quat);
+    if (s < 0 && p.flashlightOn && (m.mode === 'ground' || m.mode === 'air')) {
+      const pump = m.mode === 'ground' ? -g.swing() * K * run : 0, b = Math.sin(g.cycle * Math.PI * 4) * 0.008 * K + 0.035 * pump - 0.02 * run, x = 0.225 + this.lagX.x * 0.6 + 0.010 * g.sway() * K, y = -0.265 - this.lagY.x * 0.6 + b + 0.004 * Math.sin(this.time * 1.7) - 0.05 * ease(m.recover) - (m.mode === 'air' ? 0.03 : 0);
+      h.pos.set(x, y, -0.37 - 0.01 * Math.sin(this.time * 1.1)).applyMatrix4(cam.matrixWorld).addScaledVector(_f.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), 0.07 * pump);
+      _f.set(-0.30, 0.10 + this.lagY.x + 0.12 * pump, -0.95).applyQuaternion(cam.quaternion); handQuat(s, _f, _w.set(-0.93, -0.30, 0.2).applyQuaternion(cam.quaternion), h.quat);
       h.wantCurl = 1.3; h.wantThumb = 0.75; return 'light';
     }
     // ---- a wall within arm's reach: the hand finds it, palm along the surface, and lets go when it is left behind

@@ -93,9 +93,9 @@ try {
   await page.screenshot({ path: shots + '-touch.png' });
   await page.evaluate(() => { window.__game.debug.hide('locker', 0); window.__game.debug.step(0.5); });
   const v2 = await vis();
-  check(v0 === 'crouch,flashlight,interact,sprint', `empty hands: ${v0}`);
-  check(v1 === 'candle,crouch,flashlight,interact,lantern,sprint,throw,wind', `carrying everything: ${v1}`);
-  check(clash.count === 9 && clash.n === 0 && clash.off === 0, `no buttons overlap or leave the screen ${JSON.stringify(clash)}`);
+  check(v0 === 'attack,crouch,flashlight,interact,jump,sprint', `empty hands: ${v0}`);
+  check(v1 === 'attack,candle,crouch,flashlight,interact,jump,lantern,sprint,throw,wind', `carrying everything: ${v1}`);
+  check(clash.count === 11 && clash.n === 0 && clash.off === 0, `no buttons overlap or leave the screen ${JSON.stringify(clash)}`);
   check(v2 === 'flashlight,holdBreath,interact', `hidden: ${v2}`);
 } catch (err) { console.log('FAIL exception ' + err.message); fails++; }
 console.log(errors.join('\n') || 'no console errors');
