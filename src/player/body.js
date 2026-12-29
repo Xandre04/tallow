@@ -179,11 +179,11 @@ export class PlayerBody {
     this.footJump = false;
     // never higher over a planted foot than the leg is long
     let y = this.pelvis.y;
-    for (const f of T) if (f.ground) {
+    for (let i = 0; i < 2; i++) { const f = T[i], u = g.feet[i].u, slack = u < 0 ? 0 : u > 0.5 ? (1 - u) * 0.30 : 9; if (!f.ground || slack > 1) continue;   // one that is about to land counts already
       const px = p.position.x + this.pelvis.x * c + this.pelvis.z * s, pz = p.position.z - this.pelvis.x * s + this.pelvis.z * c, d = Math.hypot(f.pos.x - px, f.pos.z - pz) - HIP_X * 0.8;
-      if (d < LEG_MAX * 0.98) y = Math.min(y, f.pos.y + 0.03 + Math.sqrt(LEG_MAX * LEG_MAX - Math.max(0, d) ** 2));
+      if (d < LEG_MAX * 0.98) y = Math.min(y, f.pos.y + slack + 0.01 + Math.sqrt(LEG_MAX * LEG_MAX - Math.max(0, d) ** 2));
     }
-    this.sink = lerp(this.sink ?? 0, this.pelvis.y - y, kf(30, dt)); this.pelvis.y -= this.sink;
+    this.sink = lerp(this.sink ?? 0, this.pelvis.y - y, kf(38, dt)); this.pelvis.y -= this.sink;
   }
 
   poseLegs() {

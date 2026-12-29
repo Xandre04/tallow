@@ -55,7 +55,7 @@ const r = await page.evaluate(() => {
   run(420, () => { B.goal = tgt; B.pause = 0; B.awareness = 0; if (E.moves.near > 0.9) slow = Math.min(slow, B.speed); for (const l of E.body.legs) { const f = wrist(l.ft), h = g.world.barricades.heightAt(f.x, f.z, -0.05); if (h) { inside = Math.max(inside, h - f.y); high = Math.max(high, f.y); } } return E.position.x > b.x + 1.5; });
   out.climb = { over: E.position.x > b.x + 1.4, slow: +slow.toFixed(2), inside: +inside.toFixed(2), high: +high.toFixed(2) };
   // ---- his palm on the wall
-  put(39, 82.5, F); E.model.time = 0; let on = 0, off = 9; run(900, () => { B.goal = { x: 38 * 3, z: 82.5 }; B.pause = 0; const i = E.moves.touch.findIndex((t) => t?.at); if (i >= 0) { on++; off = Math.min(off, wrist(E.model.arms[i].wr).distanceTo(E.moves.touch[i].at)); } return on > 60; }); out.palm = { on, off: +off.toFixed(3) };
+  put(39, 82.7, F); E.model.time = 0; let on = 0, off = 9; run(900, () => { B.goal = { x: 38 * 3, z: 82.9 }; B.pause = 0; const i = E.moves.touch.findIndex((t) => t?.at); if (i >= 0) { on++; off = Math.min(off, wrist(E.model.arms[i].wr).distanceTo(E.moves.touch[i].at)); } return on > 60; }); out.palm = { on, off: +off.toFixed(3), x: +E.position.x.toFixed(1), z: +E.position.z.toFixed(2), run: +E.model.runBlend.toFixed(2), arm: +E.model.armBlend.toFixed(2), sniff: +E.model.sniffBlend.toFixed(2), state: B.state, mode: E.moves.mode, speed: +B.speed.toFixed(2) };
   out.nan = nan() || !Number.isFinite(g.camera.position.x + g.camera.quaternion.x);
   return out;
 });

@@ -14,7 +14,7 @@ import './move-sfx.js';
 
 const LOAD = 0.5, LAND = 0.85, MIN = 4, MAX = 6.5;
 const BRACE = 7, SHOVE_K = 0.62;
-const WALL_REACH = 1.62;
+const WALL_REACH = 1.66;
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _f = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qh = new THREE.Quaternion();
 
 export class EnemyMoves {
@@ -115,11 +115,12 @@ export class EnemyMoves {
       if (w) {
         const side = -(w.nx * lx + w.nz * lz) * s, run = -w.nz * fx + w.nx * fz, d = Math.sign(run) || 1, tx = -w.nz * d, tz = w.nx * d;                 // t: along the wall, the way he goes
         if (side > 0.72) {
+          const lat = w.d - 0.28, far = Math.sqrt(Math.max(0.01, 2.0 - lat * lat - 0.12));                                   // how far ahead the arm still gets
           const at = (ahead) => ({ x: pos.x - w.nx * w.d + tx * ahead, z: pos.z - w.nz * w.d + tz * ahead });
-          if (!T || T.nx !== w.nx || T.nz !== w.nz) { const q = at(0.5); T = this.touch[i] = { ...q, y: 1.62 + 0.12 * s, nx: w.nx, nz: w.nz, u: 1, x0: q.x, z0: q.z, lift: 0 }; this.armI[i].transition(0.22); }
+          if (!T || T.nx !== w.nx || T.nz !== w.nz) { const q = at(Math.min(0.5, far)); T = this.touch[i] = { ...q, y: 1.62 + 0.12 * s, nx: w.nx, nz: w.nz, u: 1, x0: q.x, z0: q.z, lift: 0 }; this.armI[i].transition(0.22); }
           const past = (pos.x - T.x) * tx + (pos.z - T.z) * tz;
-          if (T.u >= 1 && past > 0.30) { T.u = 0; T.x0 = T.x; T.z0 = T.z; }
-          if (T.u < 1) { T.u = Math.min(1, T.u + dt * 2.1); const k = ease(T.u), q = at(0.62 + e.brain.speed * 0.12); T.x = lerp(T.x0, q.x, k); T.z = lerp(T.z0, q.z, k); T.lift = 0.13 * Math.sin(Math.PI * T.u); if (T.u >= 1) this.sfx('tkPalm', T.y); }
+          if (T.u >= 1 && past > Math.min(0.30, far * 0.8)) { T.u = 0; T.x0 = T.x; T.z0 = T.z; }
+          if (T.u < 1) { T.u = Math.min(1, T.u + dt * 2.1); const k = ease(T.u), q = at(Math.min(0.62 + e.brain.speed * 0.12, far)); T.x = lerp(T.x0, q.x, k); T.z = lerp(T.z0, q.z, k); T.lift = 0.13 * Math.sin(Math.PI * T.u); if (T.u >= 1) this.sfx('tkPalm', T.y); }
           on = this.solid(T.x - w.nx * 0.2, T.z - w.nz * 0.2);                                                // not into a doorway
           if (on) {
             _n.set(w.nx, 0, w.nz); handQuat(s, _f.set(tx * 0.55, 0.85, tz * 0.55), _v.copy(_n).negate(), _qh);
