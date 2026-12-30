@@ -2,7 +2,7 @@
 //   leap       in a chase, from 4 to 6.5 m: he sinks and loads, the landing spot is fixed, he flies there and has to recover
 //   climb      over the low barricades: the feet and hands are planted on top of them, which costs him speed
 //   hand       stalking along a wall he lays a palm on it, turned to the surface, and drags himself past
-//   struck     a blow from the player (player/melee.js) or a bottle: knock-back, a stagger, muscles going slack (ragdoll.js)
+//   struck     a blow from the player (player/melee.js), which does nothing, or a bottle, which rocks him (ragdoll.js)
 // Changes of move are inertialized: the new pose is there at once and the difference dies away.
 import * as THREE from 'three';
 import { Inertia, twoBone, clamp, lerp, ease, pulse, worldQuat } from '../core/anim.js';
@@ -29,7 +29,7 @@ export class EnemyMoves {
   }
 
   reset() {
-    this.mode = ''; this.t = 0; this.cd = 5; this.lift = 0; this.brace = 0; this.poise = 0; this.poiseT = 0; this.near = 0; this.air.on = false; this.kick.set(0, 0, 0);
+    this.mode = ''; this.t = 0; this.cd = 5; this.lift = 0; this.brace = 0; this.near = 0; this.air.on = false; this.kick.set(0, 0, 0);
     this.touch[0] = this.touch[1] = null; this.dipS.x = this.dipS.v = 0; this.body.stop(); this.all.reset(); for (const i of this.armI) i.reset();
   }
   sfx(n, y = 1) { const p = this.e.position; try { this.game.audio?.playSfx?.(n, { x: p.x, y, z: p.z }); } catch { /* audio optional */ } }
@@ -37,7 +37,7 @@ export class EnemyMoves {
   // ---------------------------------------------------------------- before the brain
   update(dt) {
     const e = this.e, b = e.brain, pos = e.position, g = this.game, bars = g.world?.barricades;
-    this.cd -= dt; this.brace -= dt; this.poiseT -= dt; if (this.poiseT <= 0) this.poise = 0;
+    this.cd -= dt; this.brace -= dt;
     // over a barricade: the body rises with it and he is slower while he clambers
     let near = 0, lift = 0;
     for (const o of bars?.list || []) {
@@ -143,16 +143,16 @@ export class EnemyMoves {
   struck(point, push, B, kind) {
     const e = this.e, b = e.brain, g = this.game; if (!b || b.killed || e.dying) return false;
     if (b.grace > 0) b.grace = 0;
-    const braced = this.brace > 0 || e.phase?.busy, big = kind === 'shove' || kind === 'bottle', hard = (g.enemy?.phase?.phase >= 2 ? 0.75 : 1); this.stats.struck++;
-    this.body.hit(point, _v.copy(push).multiplyScalar(braced ? 0.35 : 1), braced ? 0.35 : kind === 'shove' ? 0.93 : 0.72, braced ? 0.05 : kind === 'shove' ? 0.42 : 0.12, braced ? 0.3 : kind === 'shove' ? 1.15 : 0.6);
-    if (this.mode === 'load' && !braced) { this.mode = ''; this.cd = 6; } else if (this.mode === 'air' && big) { this.jump.T = Math.min(this.jump.T, this.t); }
-    if (!braced) {
+    // Fists do nothing to him: the flesh gives a little where they land and he keeps coming. Only a bottle rocks him.
+    const rocks = kind === 'bottle' && this.brace <= 0 && !e.phase?.busy, hard = (g.enemy?.phase?.phase >= 2 ? 0.75 : 1); this.stats.struck++;
+    this.body.hit(point, _v.copy(push).multiplyScalar(rocks ? 1 : 0.35), rocks ? 0.72 : 0.35, rocks ? 0.12 : 0.05, rocks ? 0.6 : 0.3);
+    if (rocks) {
       const stop = B.stop * hard; b.hold = Math.max(b.hold, stop); b.killCd = Math.max(b.killCd, stop + 0.3);
-      this.kick.x += push.x * SHOVE_K * (big ? 1 : 0.45) * hard; this.kick.z += push.z * SHOVE_K * (big ? 1 : 0.45) * hard;
-      this.poise++; this.poiseT = 5; if (big || this.poise >= 4) { this.brace = BRACE; this.poise = 0; }                  // now he is ready for you
+      this.kick.x += push.x * SHOVE_K * hard; this.kick.z += push.z * SHOVE_K * hard; this.brace = BRACE;                 // now he is ready for the next one
+      if (this.mode === 'load') { this.mode = ''; this.cd = 6; } else if (this.mode === 'air') this.jump.T = Math.min(this.jump.T, this.t);
     }
     if (kind !== 'bottle' && !e.phase?.busy) { const p = g.player; b.awareness = 1; b.noteDetect(p.position.x, p.position.z); b.setState('chase'); }
-    this.sfx(braced ? 'tkBrace' : 'tkHurt', point.y);
-    return !braced;
+    this.sfx(rocks ? 'tkHurt' : 'tkBrace', point.y);
+    return rocks;
   }
 }

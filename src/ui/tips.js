@@ -37,7 +37,7 @@ export const TIPS = {
   keypad: { kinds: ['keypad'], dur: 5, text: () => 'The cage wants a four-digit code. Someone will have written it down.' },
   evac: { kinds: [/evac|plan/i], dur: 5, text: () => `An evacuation plan. ${K('interact')} to study it: it shows where you stand.` },
   vault: { dur: 5.5, text: () => `${K('jump')} takes you over the low benches at a run. It has to climb them, and that costs it time.` },
-  fight: { dur: 6, text: () => `Cornered, hit it ${K('attack')}: left, right, then a shove that throws it back. You cannot hurt it, only buy a few seconds.` },
+  fight: { dur: 6, text: () => `Hitting it ${K('attack')} does nothing. It will not even slow down. Run, or hide.` },
   sanity: { dur: 5.5, text: () => 'The dark is wearing on you. Stay near a light for a while to steady your nerves.' },
   phase2: { dur: 5.5, text: () => 'It has changed. It is faster now and hears more. Hide early.' },
 };

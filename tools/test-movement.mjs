@@ -39,13 +39,21 @@ const r = await page.evaluate(() => {
   // ---- a hand on the wall
   go(20, 27, F); P.position.z = 83.55; k.add('KeyW'); let touch = 9, held = 0; run(90, () => { const h = P.body.hands[0]; if (h.src === 'wall') { held++; touch = Math.min(touch, wrist(P.body.arms[0].ha).distanceTo(h.pos)); } });
   out.wall = { held, touch: +touch.toFixed(3) };
-  // ---- blows: left, right, shove; then he braces
+  // ---- blows: left, right, shove
   go(14, 27, -F); g.debug.enemyOn(); B.grace = 0; const put = (x, z, yaw) => { E.position.set(x, 0, z); B.yaw = yaw; B.path = null; E._last = null; E.moves.reset(); B.killed = false; };
   put(P.position.x + 1.9, 82.5, -F); B.setState('patrol'); run(5, () => { B.hold = 0.2; }); const hits = [], nan = () => E.body.bones.some((o) => !Number.isFinite(o.quaternion.x + o.position.y));
   let len = 0; E.moves.cd = 99;
   for (let n = 0; n < 4; n++) { const d0 = E.distanceToPlayer, s0 = E.moves.stats.struck; press('Mouse0'); let lost = 0; run(n === 2 ? 60 : 30, () => { lost = Math.max(lost, E.body.strengthLost()); if (E.body.on) E.body.links.forEach(([a, c], i) => { len = Math.max(len, Math.abs(E.body.P[a].x.distanceTo(E.body.P[c].x) / E.body.len[i] - 1)); }); }); hits.push({ struck: E.moves.stats.struck - s0, lost: +lost.toFixed(2), moved: +(E.distanceToPlayer - d0).toFixed(2) }); if (n === 2) put2(); }
   function put2() { E.position.set(P.position.x + 1.9, 0, 82.5); B.hold = 1; P.melee.next = 0; run(2); }
   out.fight = { hits, state: B.state, brace: E.moves.brace > 0, stretch: +len.toFixed(3), nan: nan() };
+  // ---- useless: straight calls, then a real chase with and without blows
+  const at = P.eye.clone(), push = at.clone().set(8, 0.6, 0); E.moves.reset(); B.hold = 0; B.killCd = 0; const n0 = E.moves.stats.struck;
+  for (const kind of ['left', 'right', 'shove']) E.struck(at, push, {}, kind);
+  out.useless = { struck: E.moves.stats.struck - n0, hold: B.hold, killCd: B.killCd, kick: E.moves.kick.length(), brace: E.moves.brace };
+  const race = (blows) => { k.clear(); run(120, () => { B.hold = 1; B.killCd = 9; }); g.debug.teleport(14, 27, -F); P.stamina = 1; P.melee.stop(); put(P.position.x + 4.5, 82.5, -F); E.moves.cd = 99; B.setState('chase'); B.awareness = 1; B.hold = 0; B.killCd = 0; const m0 = P.melee.stats.landed, x = P.position.x, z = P.position.z; let f = 0;
+    for (; f < 240 && Math.hypot(E.position.x - x, E.position.z - z) > 1.25; f++) { if (blows) press('Mouse0'); P.position.x = x; P.position.z = z; B.noteDetect(x, z); run(1); } return [f, P.melee.stats.landed - m0]; };
+  const calm = race(false), hit = race(true); out.race = { calm: calm[0], hit: hit[0], landed: hit[1] };
+  E.moves.reset(); B.hold = 0; E.struck(at, push, { stop: 0.7 }, 'bottle'); out.bottle = { hold: B.hold, brace: E.moves.brace > 0 };
   B.hold = 6; k.clear(); run(240); out.recover = { on: E.body.on, nan: nan() };
   // ---- leap at someone who stands still, and at someone who steps aside
   const chase = () => { B.setState('chase'); B.awareness = 1; B.killCd = 99; E.moves.cd = 0; B.hold = 0; return run(420, () => { B.awareness = 1; B.killCd = 99; B.noteDetect(P.position.x, P.position.z); return E.moves.mode === 'air'; }); };
@@ -68,8 +76,10 @@ check('slide goes low and ends', r.slide.mode === 'slide' && r.slide.eye < 1 && 
 check('wall kick throws you off the wall', r.kick.kicks > 0 && r.kick.away > 0.3, r.kick);
 check('hand finds the wall', r.wall.held > 40 && r.wall.touch < 0.03, r.wall);
 const [h1, h2, h3, h4] = r.fight.hits;
-check('left, right and shove land; the shove throws him back', h1.struck && h2.struck && h3.struck && h3.moved > 0.5 && h3.lost > 0.8, r.fight.hits);
-check('after a shove he braces', h4.struck && h4.lost < 0.6 && r.fight.brace, h4);
+check('left, right and shove land', h1.struck && h2.struck && h3.struck && h4.struck, r.fight.hits);
+check('blows are useless: not stopped, not moved, still able to kill', r.useless.struck === 3 && r.useless.hold <= 0 && r.useless.killCd <= 0 && r.useless.kick === 0 && r.useless.brace <= 0, r.useless);
+check('a chase through blows gets to you as fast as without', r.race.hit > 0 && r.race.landed > 0 && r.race.hit <= r.race.calm + 2, r.race);
+check('a bottle still rocks him', r.bottle.hold > 0.4 && r.bottle.brace, r.bottle);
 check('being hit starts a chase', r.fight.state === 'chase', r.fight.state);
 check('ragdoll limbs keep their length', r.fight.stretch < 0.15 && !r.fight.nan, r.fight.stretch);
 check('ragdoll goes back to sleep', !r.recover.on && !r.recover.nan, r.recover);

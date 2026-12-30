@@ -29,7 +29,7 @@ const PAGES = [
         <li>If it hears something it will come and look. Be somewhere else.</li>
         <li>If it finds you, run. It is a little slower than your sprint, but your breath is not endless.</li>
         <li>In a chase it can leap. It sinks down first: that is your moment to step aside.</li>
-        <li>Cornered, hit it ${k('attack')}: left, right, shove. It throws it back for a few seconds. Then it braces.</li>
+        <li>You can hit it ${k('attack')}, but it does nothing. Run or hide instead.</li>
       </ul>
     </div>
     <div class="col">

@@ -1,5 +1,5 @@
-// Hitting back. You cannot hurt wax, but you can knock it off balance: left, right, then a two-handed shove that throws
-// the Tallow Man back and buys a few seconds. After a shove he braces, and for a while blows only rock him.
+// Hitting back: left, right, then a two-handed shove. It is useless on purpose: the Tallow Man is not stopped, slowed or
+// moved by it (enemy/moves.js), and it costs you stamina, speed and silence.
 // A blow is a kinetic chain: the back foot pushes, the hips turn, then the ribs, then the shoulder, then the arm snaps out
 // and the wrist last. The fist is warped to the spot on his body it will really meet (enemy/ragdoll.js knows where that is).
 import * as THREE from 'three';
@@ -8,10 +8,10 @@ import { Spring } from '../enemy/gait.js';
 import { handQuat } from './body.js';
 
 export const BLOWS = {
-  //        length, the moment it lands, reach from him (m, centre to centre), push, how long he is stopped, cost
-  left:  { T: 0.42, at: 0.150, reach: 2.15, push: 3.4, stop: 0.40, cost: 0.09, hand: 0, noise: 7 },
-  right: { T: 0.48, at: 0.165, reach: 2.15, push: 4.6, stop: 0.50, cost: 0.10, hand: 1, noise: 8 },
-  shove: { T: 0.66, at: 0.200, reach: 2.25, push: 8.0, stop: 1.9,  cost: 0.20, hand: 2, noise: 11 },
+  //        length, the moment it lands, reach from him (m, centre to centre), push, cost
+  left:  { T: 0.42, at: 0.150, reach: 2.15, push: 3.4, cost: 0.09, hand: 0, noise: 7 },
+  right: { T: 0.48, at: 0.165, reach: 2.15, push: 4.6, cost: 0.10, hand: 1, noise: 8 },
+  shove: { T: 0.66, at: 0.200, reach: 2.25, push: 8.0, cost: 0.20, hand: 2, noise: 11 },
 };
 const CHAIN = ['left', 'right', 'shove'], CHAIN_GAP = 0.75, WINDOW = 0.13;
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();

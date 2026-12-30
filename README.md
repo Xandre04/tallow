@@ -51,7 +51,7 @@ does **not** work, because browsers block ES modules on `file://` pages (the pag
 | Shift | Sprint (uses stamina) |
 | C or Ctrl | Crouch (toggle). While sprinting: slide |
 | Space | Jump. At a low bench: vault over it. In the air beside a wall: kick off it |
-| Left mouse or X | Hit: left, right, then a shove. It staggers the Tallow Man, it never hurts him |
+| Left mouse or X | Hit: left, right, then a shove. It does nothing to the Tallow Man |
 | F | Flashlight on/off (the battery drains) |
 | E | Interact: take fuses, batteries, bottles, candles, read notes, hide in / leave a locker, use the lift |
 | G or right mouse | Throw a bottle (carry up to 3): it shatters where it lands and the noise draws the Tallow Man there |

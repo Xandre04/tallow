@@ -369,7 +369,7 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - Asked for: run (gait, foot locking, counter-rotation, overlapping action, additive lean), sprint (stride warping), jump (anticipation, hang time, landing recovery), tricks (motion warping, surface normal, hand IK), fight (inertialization, kinetic chain, active ragdoll), for the player and the Tallow Man both.
 - The player had no body. `player.glb` is new, seen when you look down, run, climb or hit. `player.position.y` stays 0: the height of a jump is `player.motion.height`, so nothing else in the game had to change.
 - "Tricks" was read as vault, slide and wall kick. Seven low benches stand across one lane of the wide corridors to vault; the other lane is always open. They stop only the player: paths and sight lines are the same.
-- Hitting never hurts him. A shove buys about two seconds, then he braces for seven. Swings cost stamina and make noise.
+- Hitting is useless, asked for by the owner after the first version, where a shove bought two seconds. Fists and shoves do not stop, slow or move him, and still cost stamina and make noise. A thrown bottle rocks him for 0.7 s, then not again for 7 s.
 - He gained a leap in a chase: from 4 to 6.5 m, at least 9 s apart, half a second of warning, the landing spot fixed before he leaves the floor, and 0.85 s to recover. Sprinting away or stepping aside always beats it.
 - He climbs the benches at about half speed. Shoulder, elbow and wrist of a claw swing follow the hips now.
 - `ragdoll.js` runs only while he is reeling. The animation gets its own last pose back every frame, because it does not write every bone.
