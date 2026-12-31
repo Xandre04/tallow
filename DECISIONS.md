@@ -374,3 +374,14 @@ Choices made without asking, one line each. Lead decisions first, then each modu
 - He climbs the benches at about half speed. Shoulder, elbow and wrist of a claw swing follow the hips now.
 - `ragdoll.js` runs only while he is reeling. The animation gets its own last pose back every frame, because it does not write every bone.
 - `tools/test-movement.mjs` checks planted feet, hand contact, vault, jump, hits, leap and climbing.
+
+## Lighting and surfaces (graphics upgrade)
+The request named a low sun, grass, a river, leaves, paving and a hero. The factory has none outdoors, so each effect went to its closest equivalent, with no new area.
+- **Sun -> the nearest lamp** (`lights.js`): one wide shadow-casting spot takes over most of that lamp's light, fades out, jumps and fades in as you move on. The lamp hangs still, so the shadows can't swim; its map is redrawn 5x a second, or every frame with the Tallow Man near. Walls and vats now cast too. Blur: `render/shadows.js` (12 samples instead of 5).
+- **Contact shading, distant haze, bloom** are one pass (`render/scenePass.js`) that replaces RenderPass. Haze is the exact in-scatter integral per lamp, starts 3.5 m away and only counts lamps you have a line to. Bloom starts at 2.2 linear; bulbs were raised to 9 so that they pass and lit walls don't.
+- **Floor** (`render/surface.js` groundDetail + `world/groundMap.js`): three noise sizes in world space, grit with a ragged edge along walls and over the line between two floor types.
+- **River -> eight flooded patches** (`world/water.js`) in rooms that were there. The floor stays flat; depth is only drawn. One mirrored view at half size, only while a patch is in view. Wading counts as `wet` (x1.2 loudness, wet steps). This run's fuse, battery and note cells are kept dry. Low has plain dark water.
+- **Normal and roughness maps** are worked out in `textures.js` with the colour (heights in millimetres); they replace the old bump maps on every quality.
+- **Leaves and grass -> wax and tablecloths** (`lightThroughWax`). **Hero -> your hands and torch, and the Tallow Man** (`render/characters.js`, applied from outside so his model can be swapped). The torch you hold gives no rim, or he would be outlined whenever you light him.
+- **Tone mapping** was ACES already. Added: highlights compress with their hue kept, and the grade keeps 84% saturation instead of 72%.
+- Overall brightness was matched to the previous version. Test: `tools/test-graphics.mjs`.

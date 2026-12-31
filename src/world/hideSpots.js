@@ -6,6 +6,7 @@
 // Also owns the per-frame hiding logic the player calls before its camera update (`player.hiding.update(dt)`):
 // breath holding (../player/breathHold.js), crawling through vents, the table flashlight rule and the first-time hints.
 import * as THREE from 'three';
+import { lightThroughWax } from '../render/surface.js';
 import { box } from './props.js';
 import { mat, mergeInto } from './util.js';
 import { pickVents, pickTables } from './hidePlacement.js';
@@ -49,7 +50,7 @@ export class HideSpots {
     tables.forEach((c, i) => this.buildTable(add, c, i % 2 === 0, cloth));
     pairs.forEach((p) => this.buildVentPair(add, p));
     if (cloth.length) {
-      const clothMat = new THREE.MeshStandardMaterial({ color: 0x6a6052, roughness: 0.96, side: THREE.DoubleSide, vertexColors: true });
+      const clothMat = new THREE.MeshStandardMaterial({ color: 0x6a6052, roughness: 0.96, side: THREE.DoubleSide, vertexColors: true }); lightThroughWax(clothMat, [0.9, 0.62, 0.36], 0.4);
       const mesh = new THREE.Mesh(mergeInto(cloth), clothMat);
       mesh.name = 'table-cloths'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       this.world.root.add(mesh);

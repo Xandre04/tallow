@@ -60,7 +60,7 @@ export class Player {
     fl.target.position.set(0.05, -0.2, -5);
     camera.add(fl); camera.add(fl.target);
     fl.shadow.camera.near = 0.2; fl.shadow.camera.far = 30;
-    fl.shadow.bias = -0.0005; fl.shadow.normalBias = 0.02;
+    fl.shadow.bias = -0.0005; fl.shadow.normalBias = 0.02; fl.shadow.radius = 3.5;
     this.flashlight = fl;
     // Tiny fill so the player sees their immediate surroundings a little even with the light off.
     this.fill = new THREE.PointLight(0x8090a0, 1.1, 7, 1.8);

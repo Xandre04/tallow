@@ -29,8 +29,41 @@ function canvas(w, h = w) { const c = document.createElement('canvas'); c.width 
 const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
 const sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-function finish(c, { srgb = true, repeat = true, aniso = 4 } = {}) {
+// Relief and shine. A generator's pixel callback may also write o[3] = height in millimetres and o[4] = roughness
+// (0 mirror .. 1 dull); finish(c, { mm }) turns them into a normal map and a roughness map on texture.userData.surf.
+// `mm` = millimetres per texel. Whatever is drawn over the pixels afterwards (cracks, wax runs, spills) is picked up by
+// comparing brightness: darker strokes are cut in and dull, paler ones stand proud and have a waxy shine.
+const _surf = new WeakMap();
+const lum = (d, i) => (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+function surfaceMaps(c, mm) {
+  const { h, r, l } = _surf.get(c), W = c.width, H = c.height;
+  const now = c.getContext('2d').getImageData(0, 0, W, H).data;
+  for (let i = 0; i < W * H; i++) {
+    const d = lum(now, i * 4) - l[i];
+    if (d < -0.02) { h[i] += Math.max(-4, d * 22); r[i] = Math.min(1, r[i] - d); }
+    else if (d > 0.02) { const k = Math.min(1, d * 5); h[i] += k * 3; r[i] = r[i] * (1 - k) + 0.38 * k; }
+  }
+  const nd = new Uint8Array(W * H * 4), rd = new Uint8Array(W * H * 2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, o = (H - 1 - y) * W + x; // rows bottom-up, like an uploaded canvas
+    const dx = (h[y * W + (x + 1) % W] - h[y * W + (x + W - 1) % W]) / (2 * mm);
+    const dy = (h[((y + H - 1) % H) * W + x] - h[((y + 1) % H) * W + x]) / (2 * mm);
+    const k = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+    nd[o * 4] = (-dx * k * 0.5 + 0.5) * 255; nd[o * 4 + 1] = (-dy * k * 0.5 + 0.5) * 255; nd[o * 4 + 2] = (k * 0.5 + 0.5) * 255; nd[o * 4 + 3] = 255;
+    rd[o * 2] = rd[o * 2 + 1] = clamp01(r[i]) * 255;
+  }
+  const tex = (data, format) => {
+    const t = new THREE.DataTexture(data, W, H, format);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  };
+  _surf.delete(c);
+  return { normalMap: tex(nd, THREE.RGBAFormat), roughnessMap: tex(rd, THREE.RGFormat) };
+}
+
+function finish(c, { srgb = true, repeat = true, aniso = 4, mm = 0 } = {}) {
   const t = new THREE.CanvasTexture(c);
+  if (mm) t.userData.surf = surfaceMaps(c, mm);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   t.anisotropy = aniso;
@@ -39,10 +72,12 @@ function finish(c, { srgb = true, repeat = true, aniso = 4 } = {}) {
 
 function putPixels(c, fn) {
   const ctx = c.getContext('2d'); const img = ctx.createImageData(c.width, c.height); const d = img.data;
-  const rgb = [0, 0, 0];
+  const rgb = [0, 0, 0, 0, 0.9], n = c.width * c.height;
+  const sf = { h: new Float32Array(n), r: new Float32Array(n), l: new Float32Array(n) }; _surf.set(c, sf);
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-    fn(x, y, rgb); const i = (y * c.width + x) * 4;
+    rgb[3] = 0; rgb[4] = 0.9; fn(x, y, rgb); const i = (y * c.width + x) * 4;
     d[i] = rgb[0] * 255; d[i + 1] = rgb[1] * 255; d[i + 2] = rgb[2] * 255; d[i + 3] = 255;
+    sf.h[i >> 2] = rgb[3]; sf.r[i >> 2] = rgb[4]; sf.l[i >> 2] = lum(d, i);
   }
   ctx.putImageData(img, 0, 0); return ctx;
 }
@@ -63,7 +98,7 @@ export function wallTexture(size = 512, style = 'green') {
   const ctx = putPixels(c, (x, y, o) => {
     const i = y * size + x; const h = 1 - y / H; // 0 floor .. 1 ceiling
     let L = 0.5 + (n1[i] - 0.5) * 0.24 + (n3[i] - 0.5) * 0.08;
-    let r = L * 0.98, g = L, b = L * 0.9;
+    let r = L * 0.98, g = L, b = L * 0.9, hm = (n1[i] - 0.5) * 7 + (n3[i] - 0.5) * 2.4, ro = 0.94;
     // lower painted band (old institutional green), flaking: where the paint has come away the plaster under it is
     // darker and dirtier than the wall above, with a shadowed lip where the paint film lifts (soft edges, no cut-outs)
     if (PC && h < 0.36) {
@@ -73,20 +108,23 @@ export function wallTexture(size = 512, style = 'green') {
       const bare = 0.62 + (n3[i] - 0.5) * 0.3;                          // stained plaster under the paint
       const lr = r * bare * 0.92, lg = g * bare * 0.86, lb = b * bare * 0.74;
       r = pr * paint + lr * (1 - paint); g = pg * paint + lg * (1 - paint); b = pb * paint + lb * (1 - paint);
+      hm = hm * 0.6 + paint * 1.6; ro = 0.5 + (n1[i] - 0.5) * 0.3 + (1 - paint) * 0.42;             // old gloss paint still shines, plaster doesn't
       const lip = Math.exp(-(((c - 0.66) / 0.012) ** 2));                  // lifted edge casts a thin shadow
       r *= 1 - 0.45 * lip; g *= 1 - 0.45 * lip; b *= 1 - 0.45 * lip;
       const hi = Math.exp(-(((c - 0.645) / 0.006) ** 2)) * 0.25;           // and catches light on the paint side
       r += hi * 0.12; g += hi * 0.15; b += hi * 0.12;
     }
-    if (PC && Math.abs(h - 0.36) < 0.008) { r *= 0.45; g *= 0.45; b *= 0.45; }
+    if (PC && Math.abs(h - 0.36) < 0.008) { hm -= 1.5; r *= 0.45; g *= 0.45; b *= 0.45; }
     const fine = 0.86 + (n1[i] - 0.5) * 0.5 + (n3[i] - 0.5) * 0.2;
     if (style === 'brick') { // 12 bricks x 40 courses, half bond, sooty; some faces spalled
       const row = Math.floor(y / size * 40), bw = size / 12, bh = size / 40, fx = (x + (row % 2) * bw / 2) % size, col = Math.floor(fx / bw);
       const ex = Math.min(fx - col * bw, bw - (fx - col * bw)), ey = Math.min(y - row * bh, bh - (y - row * bh)), v = hash3(col, row, 31);
       const m = sstep(0.6, 1.9, Math.min(ex, ey) + (n3[i] - 0.5) * 1.2), t = (0.72 + 0.5 * v) * fine * (hash3(row, col, 32) < 0.07 ? 0.55 : 1);
+      hm = m * (7 + (v - 0.5) * 4) + (n3[i] - 0.5) * 3; ro = 0.97 - m * (0.12 + 0.22 * v);
       r = 0.2 * fine * (1 - m) + 0.44 * t * m; g = 0.18 * fine * (1 - m) + 0.235 * t * m; b = 0.155 * fine * (1 - m) + 0.165 * t * m;
     } else if (style === 'tile' && y >= size * 0.4) { // 20 x 20 to the tile sheet, yellowed glaze, a dark border course, some fallen off
       const ts = size / 20, col = Math.floor(x / ts), row = Math.floor(y / ts), lx = x - col * ts, ly = y - row * ts, e = Math.min(lx, ly, ts - lx, ts - ly), v = hash3(col, row, 41);
+      hm = e < 1.1 ? 0 : v < 0.05 ? -3 + n3[i] * 2 : 1.8 + Math.min(e, 3) * 0.3 + (v - 0.5) * 0.5; ro = e < 1.1 || v < 0.05 ? 0.96 : 0.2 + 0.25 * n1[i];
       if (e < 1.1) { r = 0.17; g = 0.165; b = 0.14; }
       else if (v < 0.05) { const q = 0.3 * fine; r = q; g = q * 0.94; b = q * 0.82; }
       else if (row === 8) { const q = (0.8 + 0.3 * v) * fine; r = 0.1 * q; g = 0.17 * q; b = 0.15 * q; }
@@ -96,24 +134,27 @@ export function wallTexture(size = 512, style = 'green') {
         const bw = size / 16, col = Math.floor(x / bw), lx = x - col * bw, v = hash3(col, 5, 51);
         const grain = 0.8 + 0.4 * (streak[i] - 0.5) + 0.25 * (n3[i] - 0.5); let q = (0.75 + 0.4 * v) * grain * (lx < 1.3 ? 0.35 : lx < 2.6 ? 1.2 : 1);
         if (h > 0.385) q = grain * (h > 0.412 ? 1.25 : h < 0.39 ? 0.45 : 1); else if (h < 0.06) q = grain * (h > 0.054 ? 0.5 : 0.9);
+        hm = (lx < 1.3 ? -3 : lx < 2.6 ? 1.5 : 1) + (streak[i] - 0.5) * 1.6 + (h > 0.385 ? 7 : h < 0.054 ? 6 : 0); ro = lx < 1.3 ? 0.97 : 0.42 + 0.3 * streak[i];
         r = 0.33 * q; g = 0.205 * q; b = 0.115 * q;
       } else { // striped paper, browned, coming away in patches
         const st = Math.floor(x / (size / 24)) % 2, dot = Math.hypot((x % (size / 12)) - size / 24, ((y + (Math.floor(x / (size / 12)) % 2) * 20) % 40) - 20) < 4;
         const q = fine * (st ? 0.92 : 1.05) * (dot ? 0.75 : 1), bare = sstep(0.63, 0.66, chip[i]);
+        hm = hm * 0.5 + (1 - bare) * 1.2; ro = 0.86 + 0.1 * bare;
         r = 0.42 * q * (1 - bare) + r * 0.75 * bare; g = 0.36 * q * (1 - bare) + g * 0.7 * bare; b = 0.24 * q * (1 - bare) + b * 0.62 * bare;
       }
     }
     // water streaks from the top
     const s = sstep(0.55, 0.85, streak[i]) * (0.4 + 0.6 * h) * n2[i];
-    r *= 1 - 0.45 * s; g *= 1 - 0.4 * s; b *= 1 - 0.5 * s;
+    r *= 1 - 0.45 * s; g *= 1 - 0.4 * s; b *= 1 - 0.5 * s; ro = ro * (1 - 0.7 * s) + 0.2 * s; // still damp
     // big blotches
     const bl = sstep(0.55, 0.75, n2[i]); r *= 1 - 0.3 * bl; g *= 1 - 0.25 * bl; b *= 1 - 0.35 * bl;
     // grime gradient near floor (brownish)
     const gr = Math.pow(1 - sstep(0, 0.22, h), 1.4) * (0.75 + 0.25 * n1[i]);
     r = r * (1 - gr * 0.75) + 0.05 * gr; g = g * (1 - gr * 0.8) + 0.04 * gr; b = b * (1 - gr * 0.85) + 0.02 * gr;
+    ro += (0.95 - ro) * gr;
     // soot near the ceiling
-    const so = sstep(0.85, 1, h) * 0.5; r *= 1 - so; g *= 1 - so; b *= 1 - so;
-    o[0] = r; o[1] = g; o[2] = b;
+    const so = sstep(0.85, 1, h) * 0.5; r *= 1 - so; g *= 1 - so; b *= 1 - so; ro += (0.97 - ro) * so;
+    o[0] = r; o[1] = g; o[2] = b; o[3] = hm; o[4] = ro;
   });
   // formwork seams + wax drips (vector pass)
   const rng = makeRng(16);
@@ -148,35 +189,35 @@ export function wallTexture(size = 512, style = 'green') {
       x = nx; y = ny;
     }
   }
-  return finish(c);
+  return finish(c, { mm: 3000 / size });
 }
 
-/** Wet dark quarry-tile floor (3 m tile = 6x6 tiles). Returns {map, rough}. */
-export function floorTextures(size = 512) {
-  const c = canvas(size), cr = canvas(size);
+/** Wet dark quarry-tile floor (3 m tile = 6x6 tiles). */
+export function floorTexture(size = 512) {
+  const c = canvas(size);
   const n1 = noiseField(size, 8, 5, 21), wet = noiseField(size, 3, 4, 22), n3 = noiseField(size, 32, 2, 23);
   const rng = makeRng(24); const T = 6, ts = size / T;
   const tint = []; for (let i = 0; i < T * T; i++) tint.push([0.85 + rng() * 0.3, rng() < 0.12 ? 1 : 0, rng()]);
-  const rough = new Float32Array(size * size);
   const ctx = putPixels(c, (x, y, o) => {
     const i = y * size + x; const tx = Math.floor(x / ts), ty = Math.floor(y / ts);
     const lx = x - tx * ts, ly = y - ty * ts; const t = tint[ty * T + tx];
     const edge = Math.min(lx, ly, ts - lx, ts - ly);
     const grout = edge < 2.2;
-    let r, g, b, ro;
-    if (grout) { r = 0.12; g = 0.12; b = 0.11; ro = 0.95; }
-    else if (t[1]) { const L = 0.36 + (n1[i] - 0.5) * 0.15; r = L; g = L; b = L * 0.95; ro = 0.9; } // missing tile: concrete
+    let r, g, b, ro, hm;
+    if (grout) { hm = 0; r = 0.12; g = 0.12; b = 0.11; ro = 0.95; }
+    else if (t[1]) { const L = 0.36 + (n1[i] - 0.5) * 0.15; r = L; g = L; b = L * 0.95; ro = 0.9; hm = 0.5 + n1[i] * 5 + n3[i] * 2; } // missing tile: concrete
     else {
       const L = (0.36 + (n1[i] - 0.5) * 0.14 + (n3[i] - 0.5) * 0.05) * t[0];
-      r = L * 1.12; g = L * 0.82; b = L * 0.66; ro = 0.55 + n3[i] * 0.25;
+      r = L * 1.12; g = L * 0.82; b = L * 0.66; ro = 0.42 + n3[i] * 0.25 + (n1[i] - 0.5) * 0.4; // trodden smooth in places
+      hm = 3 + Math.min(edge - 2.2, 3) * 0.5 + (n1[i] - 0.5) * 1.6 + (t[2] - 0.5) * 1.5 - (hash3(tx, ty, 25) < 0.3 && Math.abs(n3[i] - 0.5 + (lx - ly) * 0.004) < 0.012 ? 2.5 : 0); // a few cracked
       if (edge < 5) { r *= 0.8; g *= 0.8; b *= 0.8; }
     }
     // wet patches: darker, glossy
     const w = sstep(0.52, 0.64, wet[i]);
-    r *= 1 - 0.35 * w; g *= 1 - 0.32 * w; b *= 1 - 0.28 * w; ro = ro * (1 - w) + 0.12 * w;
+    r *= 1 - 0.35 * w; g *= 1 - 0.32 * w; b *= 1 - 0.28 * w; ro = ro * (1 - w) + 0.12 * w; hm *= 1 - 0.6 * w;
     // general grime
     const gm = sstep(0.4, 0.8, n1[i]) * 0.3; r *= 1 - gm; g *= 1 - gm; b *= 1 - gm;
-    o[0] = r; o[1] = g; o[2] = b; rough[i] = ro;
+    o[0] = r; o[1] = g; o[2] = b; o[3] = hm; o[4] = ro;
   });
   // wax splats
   for (let k = 0; k < 3; k++) {
@@ -184,8 +225,7 @@ export function floorTextures(size = 512) {
     ctx.fillStyle = `rgba(${150 + rng() * 30 | 0},${135 + rng() * 25 | 0},${95 + rng() * 30 | 0},0.6)`;
     ctx.beginPath(); for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, rr = rad * (0.6 + rng() * 0.6); ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); } ctx.fill();
   }
-  putPixels(cr, (x, y, o) => { const v = rough[y * size + x]; o[0] = o[1] = o[2] = v; });
-  return { map: finish(c, { aniso: 8 }), rough: finish(cr, { srgb: false, aniso: 8 }) };
+  return finish(c, { aniso: 8, mm: 3000 / size });
 }
 
 /** Dark board-formed concrete ceiling. */
@@ -197,9 +237,10 @@ export function ceilingTexture(size = 256) {
     let L = 0.3 + (n1[i] - 0.5) * 0.12 + (boards[i] - 0.5) * 0.05;
     if (y % (size / 6) < 1.5) L *= 0.6;
     const m = sstep(0.6, 0.75, n2[i]); // mould
+    o[3] = (n1[i] - 0.5) * 9 + (boards[i] - 0.5) * 5 - (y % (size / 6) < 1.5 ? 4 : 0); o[4] = 0.95 - m * 0.3;
     o[0] = L * (1 - m * 0.4); o[1] = L * (1 - m * 0.15); o[2] = L * (0.95 - m * 0.4);
   });
-  return finish(c);
+  return finish(c, { mm: 3000 / size });
 }
 
 /** Rusted metal. */
@@ -213,9 +254,10 @@ export function rustTexture(size = 256) {
     let r = 0.42 + v * 0.25, g = 0.22 + v * 0.12, b = 0.1 + v * 0.06;
     const pit = sstep(0.62, 0.8, n2[i]); r *= 1 - pit * 0.6; g *= 1 - pit * 0.6; b *= 1 - pit * 0.6;
     r = r * (1 - paint) + 0.1 * paint; g = g * (1 - paint) + 0.11 * paint; b = b * (1 - paint) + 0.1 * paint;
+    o[3] = paint * 1.2 + (v - 0.5) * 3 - pit * 2; o[4] = 0.5 + (1 - paint) * 0.35 + pit * 0.15 - paint * (n2[i] - 0.5) * 0.4;
     o[0] = r; o[1] = g; o[2] = b;
   });
-  return finish(c);
+  return finish(c, { mm: 5 });
 }
 
 /** Old cast iron (vats): dark grey-brown metal, soft orange rust blooms, rust run-off streaks, pitting. */
@@ -231,9 +273,10 @@ export function ironTexture(size = 256) {
     const k = Math.min(1, bloom + run);
     r = r * (1 - k) + (0.38 + v * 0.12) * k; g = g * (1 - k) + (0.19 + v * 0.06) * k; b = b * (1 - k) + (0.09 + v * 0.03) * k;
     const pit = sstep(0.7, 0.82, n2[i]) * 0.5; r *= 1 - pit; g *= 1 - pit; b *= 1 - pit;
+    o[3] = (v - 0.5) * 3 + k * 0.8 - pit * 3; o[4] = 0.42 + (n2[i] - 0.5) * 0.25 + k * 0.45;
     o[0] = r; o[1] = g; o[2] = b;
   });
-  return finish(c);
+  return finish(c, { mm: 6 });
 }
 
 /** Dark wood planks with a faded stencil (crate faces). */
@@ -247,6 +290,7 @@ export function woodTexture(size = 256) {
     L *= 0.8 + 0.2 * ((plank * 37) % 7) / 7;
     if (ly < 2) L *= 0.35;
     const d = sstep(0.55, 0.8, n2[i]) * 0.4; L *= 1 - d;
+    o[3] = (ly < 2 ? -4 : 0) + (grain[i] - 0.5) * 6; o[4] = ly < 2 ? 0.98 : 0.9 - grain[i] * 0.3 + d * 0.3;
     o[0] = L * 1.0; o[1] = L * 0.72; o[2] = L * 0.48;
   });
   // frame boards + stencil
@@ -255,7 +299,7 @@ export function woodTexture(size = 256) {
   ctx.fillStyle = 'rgba(20,14,8,0.55)'; ctx.font = `bold ${size * 0.085 | 0}px Georgia, serif`; ctx.textAlign = 'center';
   ctx.fillText('ASHGROVE', 0, -size * 0.06); ctx.font = `bold ${size * 0.06 | 0}px Georgia, serif`; ctx.fillText('TALLOW  No.9', 0, size * 0.06);
   ctx.restore();
-  return finish(c);
+  return finish(c, { mm: 5 });
 }
 
 /** Ivory wax with mottling. */
@@ -264,9 +308,10 @@ export function waxTexture(size = 128) {
   const n1 = noiseField(size, 4, 4, 61), n2 = noiseField(size, 16, 2, 62);
   putPixels(c, (x, y, o) => {
     const i = y * size + x; const v = 0.8 + (n1[i] - 0.5) * 0.25 + (n2[i] - 0.5) * 0.08;
+    o[3] = (n1[i] - 0.5) * 5 + (n2[i] - 0.5) * 0.8; o[4] = 0.4 + (n1[i] - 0.5) * 0.5;
     o[0] = 0.78 * v; o[1] = 0.72 * v; o[2] = 0.52 * v;
   });
-  return finish(c);
+  return finish(c, { mm: 5 });
 }
 
 /** Chipped olive paint over rust (lockers). */
@@ -281,9 +326,10 @@ export function lockerTexture(size = 256) {
     r = r * (1 - ch) + 0.28 * ch; g = g * (1 - ch) + 0.14 * ch; b = b * (1 - ch) + 0.07 * ch;
     const s = sstep(0.7, 0.9, scr[i]) * 0.3; r += s * 0.1; g += s * 0.1; b += s * 0.1;
     const grime = Math.pow(y / size, 3) * 0.5; r *= 1 - grime; g *= 1 - grime; b *= 1 - grime;
+    o[3] = (1 - ch) * 0.8 + (n1[i] - 0.5) * 1.5 - s * 1.5; o[4] = 0.45 + ch * 0.45 + (n1[i] - 0.5) * 0.3 + grime * 0.7 - s * 0.4;
     o[0] = r; o[1] = g; o[2] = b;
   });
-  return finish(c);
+  return finish(c, { mm: 4 });
 }
 
 /** Aged paper with scrawled lines. */
@@ -363,6 +409,9 @@ export function plankFloorTexture(size = 512) {
     if (Math.abs(lx - bw * 0.5) < 1 && (jy < 14 || jy > size - 14)) L *= 0.4; // nail holes
     const d = sstep(0.55, 0.85, n2[i]) * 0.45; L *= 1 - d; // grime
     L *= 0.9 + n3[i] * 0.2;
+    const gap = lx < 2 || lx > bw - 1.5 || jy < 2;
+    o[3] = (gap ? -6 : 0) + (grain[i] - 0.5) * 5 + (tone[b] - 0.95) * 4 - Math.pow((lx / bw - 0.5) * 2, 2) * 1.2; // cupped boards
+    o[4] = gap ? 0.98 : 0.78 - grain[i] * 0.35 + d * 0.5;                                                       // polished by boots
     o[0] = L * 1.0; o[1] = L * 0.7; o[2] = L * 0.45;
   });
   for (let k = 0; k < 4; k++) { // wax spills
@@ -370,7 +419,7 @@ export function plankFloorTexture(size = 512) {
     ctx.fillStyle = `rgba(${160 + rng() * 30 | 0},${140 + rng() * 25 | 0},${95 + rng() * 30 | 0},0.55)`;
     ctx.beginPath(); for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, r = rad * (0.6 + rng() * 0.6); ctx.lineTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r); } ctx.fill();
   }
-  return finish(c, { aniso: 8 });
+  return finish(c, { aniso: 8, mm: 3000 / size });
 }
 
 /** Floor zone: rusty diamond tread plate (machine rooms, lift shaft). */
@@ -390,9 +439,11 @@ export function treadPlateTexture(size = 512) {
     const ru = sstep(0.5, 0.75, rust[i]);
     r = r * (1 - ru) + (0.3 + n3[i] * 0.08) * ru; g = g * (1 - ru) + 0.15 * ru; b = b * (1 - ru) + 0.07 * ru;
     if ((x % (size / 2)) < 2 || (y % (size / 2)) < 2) { r *= 0.3; g *= 0.3; b *= 0.3; } // plate seams
+    o[3] = (ridge ? 3 : 0) + (n1[i] - 0.5) * 3 + ru * (n3[i] - 0.3) * 2 - ((x % (size / 2)) < 2 || (y % (size / 2)) < 2 ? 5 : 0);
+    o[4] = (ridge ? 0.28 : 0.5) + (n3[i] - 0.5) * 0.2 + ru * 0.42; // boot-polished lozenges, dull rust
     o[0] = r; o[1] = g; o[2] = b;
   });
-  return finish(c, { aniso: 8 });
+  return finish(c, { aniso: 8, mm: 3000 / size });
 }
 
 /** Floor zone: cracked, stained poured concrete (corridors). */
@@ -405,7 +456,9 @@ export function concreteFloorTexture(size = 512) {
     if (Math.abs(cr[i] - 0.5) < 0.006) L *= 0.35;                  // hairline cracks
     if (x < 3 || y < 3) L *= 0.5;                                  // expansion joints at cell edges
     const w = sstep(0.55, 0.7, wet[i]); L *= 1 - 0.38 * w;
+    const crack = Math.abs(cr[i] - 0.5) < 0.006;
+    o[3] = (n1[i] - 0.5) * 7 + (n2[i] - 0.5) * 2 - (crack ? 4 : 0) - (x < 3 || y < 3 ? 5 : 0); o[4] = (crack ? 0.98 : 0.86 + (n2[i] - 0.5) * 0.2) * (1 - w) + 0.3 * w;
     o[0] = L * 0.98; o[1] = L; o[2] = L * 0.95;
   });
-  return finish(c, { aniso: 8 });
+  return finish(c, { aniso: 8, mm: 3000 / size });
 }

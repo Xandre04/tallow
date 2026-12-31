@@ -20,9 +20,10 @@ export class Settings {
   }
   toJSON() { const o = {}; for (const k of Object.keys(DEFAULT_SETTINGS)) o[k] = this[k]; return o; }
 }
-// Per-quality render parameters. Everyone reads from here instead of branching on the string.
+// Per-quality render parameters. lampShadow: shadow map size of the nearest lamp (0 = lamps cast none); reflection: size of
+// the mirrored view in standing water relative to the picture (0 = plain dark water). Everyone reads from here instead of branching on the string.
 export const QUALITY = {
-  low:    { pixelRatio: 0.75, shadows: false, shadowMapSize: 256,  post: false, lampLights: 3, fogFar: 26, antialias: false },
-  medium: { pixelRatio: 1.0,  shadows: true,  shadowMapSize: 512,  post: true,  lampLights: 5, fogFar: 32, antialias: false, msaa: 4 },
-  high:   { pixelRatio: 1.5,  shadows: true,  shadowMapSize: 1024, post: true,  lampLights: 7, fogFar: 38, antialias: true, msaa: 4 },
+  low:    { pixelRatio: 0.75, shadows: false, shadowMapSize: 256,  lampShadow: 0,    reflection: 0,   post: false, lampLights: 3, fogFar: 26, antialias: false },
+  medium: { pixelRatio: 1.0,  shadows: true,  shadowMapSize: 1024, lampShadow: 1024, reflection: 0.5, post: true,  lampLights: 5, fogFar: 32, antialias: false, msaa: 4 },
+  high:   { pixelRatio: 1.5,  shadows: true,  shadowMapSize: 2048, lampShadow: 2048, reflection: 0.5, post: true,  lampLights: 7, fogFar: 38, antialias: true, msaa: 4 },
 };

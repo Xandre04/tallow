@@ -10,6 +10,8 @@ const LIGHT_DISTANCE = 13;
 const REASSIGN_EVERY = 0.25;
 const FADE_RATE = 4;                            // 1/s -> 0.25 s fades
 const ENEMY_FLICKER_DIST2 = 8 * 8;
+const KEY_TAKES = 0.6, KEY_GIVES = 0.9;         // the shadow-casting spot takes 60% off the nearest lamp's plain light and shines down with 90%
+const KEY_ANGLE = 1.3;                          // half angle of that spot: the floor and most of the walls
 
 export class LampSystem {
   /** lamps: [{x, y, z, pattern}] ; pattern: 'steady'|'dim'|'stutter'|'dead' */
@@ -32,6 +34,12 @@ export class LampSystem {
       L.castShadow = false; scene.add(L);
       this.slots.push({ light: L, lamp: -1, w: 0 });
     }
+    // The nearest lamp casts real shadows: a wide spot looking straight down from the bulb takes over most of that lamp's
+    // light. The lamp hangs still, so its shadows do too, and the map is only redrawn when something in it can have moved.
+    const K = (this.key = new T.SpotLight(LAMP_COLOR, 0, LIGHT_DISTANCE, KEY_ANGLE, 0.2, 2)); K.name = 'key-lamp';
+    K.shadow.camera.near = 0.32; K.shadow.camera.far = LIGHT_DISTANCE; K.shadow.bias = -0.002; K.shadow.normalBias = 0.03; K.shadow.radius = 5; K.shadow.autoUpdate = false;
+    K.position.set(0, 3, 0); scene.add(K, K.target);
+    this.keyLamp = -1; this.keyW = 0; this.keyTimer = 0;
     this.setQuality();
     const N = this.lamps.length;
     // Bulbs
@@ -54,6 +62,7 @@ export class LampSystem {
     // Initial state so the menu backdrop is lit.
     this.update(0);
     for (const s of this.slots) if (s.lamp >= 0) s.w = 1;
+    this.updateKey(1); this.updateKey(1);
     this.applyLights();
   }
 
@@ -61,6 +70,31 @@ export class LampSystem {
     const q = QUALITY[this.game.settings.quality] || QUALITY.medium;
     this.active = Math.min(this.slots.length, q.lampLights);
     this.assignTimer = 0;
+    this.hot = q.post ? 9 : 1.5; // bulbs are far brighter than anything they light; the film picture lets that glow (bloom)
+    const K = this.key, size = q.lampShadow; if (!K) return;
+    K.visible = K.castShadow = !!size;
+    if (size && K.shadow.mapSize.x !== size) { K.shadow.mapSize.set(size, size); K.shadow.map?.dispose(); K.shadow.map = null; }
+    K.shadow.needsUpdate = true;
+  }
+
+  /** Move the shadow-casting spot to the best lamp (fade out, jump, fade in) and decide whether its map needs redrawing. */
+  updateKey(dt) {
+    const K = this.key; if (!K?.visible) { this.keyW = 0; return; }
+    const g = this.game, p = this.refPos || g.player?.position, lamps = this.lamps; let best = -1, bs = 1e9;
+    if (p) for (const s of this.slots) {
+      if (s.lamp < 0) continue;
+      const l = lamps[s.lamp]; if (!l.inTarget) continue;
+      const d = Math.hypot(l.x - p.x, l.z - p.z) + (g.grid.hasLineOfSight(p.x, p.z, l.x, l.z) ? 0 : 9) - (s.lamp === this.keyLamp ? 1.5 : 0);
+      if (d < bs) { bs = d; best = s.lamp; }
+    }
+    if (best !== this.keyLamp) {
+      this.keyW = Math.max(0, this.keyW - dt * 3);
+      if (this.keyW === 0) { this.keyLamp = best; if (best >= 0) { const l = lamps[best]; K.position.set(l.x, l.y - 0.05, l.z); K.target.position.set(l.x, 0, l.z); K.shadow.needsUpdate = true; } }
+    } else this.keyW = Math.min(1, this.keyW + dt * 3);
+    if (this.keyLamp < 0) return;
+    this.keyTimer -= dt;
+    const e = g.enemy, near = e?.position && Math.hypot(e.position.x - K.position.x, e.position.z - K.position.z) < LIGHT_DISTANCE;
+    if (near || this.keyTimer <= 0) { K.shadow.needsUpdate = true; this.keyTimer = 0.2; } // 0.2 s: doors, things you carry off
   }
 
   /** Over-volt flash, then the lamp is dead for good (scare). */
@@ -121,7 +155,7 @@ export class LampSystem {
     const bc = this.bulbs.instanceColor.array, cc = this.cones.instanceColor.array, gc = this.glowColors.array;
     for (let i = 0; i < lamps.length; i++) {
       const f = lamps[i].f, j = i * 3;
-      const b = 0.06 + 1.5 * f;
+      const b = 0.06 + this.hot * f;
       bc[j] = LAMP_COLOR.r * b; bc[j + 1] = LAMP_COLOR.g * b; bc[j + 2] = LAMP_COLOR.b * b;
       gc[j] = LAMP_COLOR.r * f * 0.85; gc[j + 1] = LAMP_COLOR.g * f * 0.85; gc[j + 2] = LAMP_COLOR.b * f * 0.85;
       cc[j] = f; cc[j + 1] = f; cc[j + 2] = f;
@@ -130,12 +164,14 @@ export class LampSystem {
   }
 
   applyLights() {
-    const lamps = this.lamps;
+    const lamps = this.lamps; let lit = false;
     for (let s = 0; s < this.slots.length; s++) {
       const slot = this.slots[s];
       slot.light.intensity = slot.lamp >= 0 ? BASE_INTENSITY * slot.w * lamps[slot.lamp].f : 0;
       if (slot.lamp < 0 || slot.w <= 0) slot.light.intensity = 0;
+      if (slot.lamp >= 0 && slot.lamp === this.keyLamp) { const I = slot.light.intensity * this.keyW; this.key.intensity = I * KEY_GIVES; slot.light.intensity -= I * KEY_TAKES; lit = true; }
     }
+    if (this.key && !lit) this.key.intensity = 0;
   }
 
   update(dt) {
@@ -163,6 +199,7 @@ export class LampSystem {
         }
       }
     }
+    this.updateKey(dt);
     this.applyLights();
   }
 }

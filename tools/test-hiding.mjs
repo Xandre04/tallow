@@ -105,7 +105,7 @@ try {
   const tb = await ev(() => { const g = window.__game, t = g.world.hideSpots.tables[0]; t.interactable.interact(); return g.player.isHidden; });
   check(!tb, 'table refused with the flashlight on');
   check(await ev(() => window.__game.debug.hide('table', 0)), 'crawl under a table (light off)');
-  await wait(900);
+  await wait(900); await page.waitForFunction(() => window.__game.camera.position.y < 0.7, null, { timeout: 4000 }).catch(() => {}); // game time runs behind the clock on a slow renderer
   const eyeY = await ev(() => window.__game.camera.position.y);
   check(eyeY < 0.7, `camera at floor height under the table (${eyeY.toFixed(2)})`);
   await page.screenshot({ path: shots + '-table.png' });

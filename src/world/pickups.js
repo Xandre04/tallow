@@ -3,6 +3,7 @@
 // a normal world interactable ({kind, prompt, position, active, interact}) appended to world.interactables, so the
 // player's E key and prompt work unchanged. Taking one calls game.items.take(kind, it).
 import * as THREE from 'three';
+import { lightThroughWax } from '../render/surface.js';
 import { makeRng, mat, mergeInto } from './util.js';
 import { G } from './props.js';
 
@@ -55,6 +56,7 @@ export function itemResources() {
   { const n = lanternMetal.attributes.normal, c = lanternMetal.attributes.color;
     for (let i = 0; i < n.count; i++) { const k = 0.45 + 0.4 * Math.max(0, n.getY(i)) + 0.55 * Math.max(0, n.getX(i) * 0.5 + n.getZ(i) * 0.85) ** 2; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } }
   const lanternGlass = lathe([[0.044, 0.05], [0.05, 0.075], [0.052, 0.11], [0.048, 0.155], [0.042, 0.18]], 18);
+  lightThroughWax(candleMat);
   const brass = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc79a50, metalness: 0.7, roughness: 0.38, emissive: 0x1a1206, emissiveIntensity: 1 });
   const glass = new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.1, transparent: true, opacity: 0.45, emissive: 0xffa040, emissiveIntensity: 0.12, side: THREE.DoubleSide });
   _res = { bottleGeo, bottleMat, candleGeo, candleMat, candleBundle, lanternMetal, lanternGlass, brass, glass };

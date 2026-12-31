@@ -1,8 +1,8 @@
-// TALLOW — post-processing. RenderPass -> custom "film" ShaderPass -> OutputPass (tone mapping + sRGB).
+// TALLOW — post-processing. ScenePass (scene, contact shading, lamp haze, bloom: scenePass.js) -> custom "film" ShaderPass -> OutputPass (tone mapping + sRGB).
 // Low quality skips the composer and renders straight to the canvas. See DESIGN.md "Post-processing".
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ScenePass } from './scenePass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY } from '../core/settings.js';
@@ -69,7 +69,7 @@ const FilmShader = {
 
       // grade: slight desaturation + cold green-grey
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(l), col, 0.72 - uFear * 0.15 - uMad * 0.45);
+      col = mix(vec3(l), col, 0.84 - uFear * 0.2 - uMad * 0.45);
       // false shape: a tall faint figure at the edge of view (darkens, with a pale waxy rim)
       if (uGhost.z > 0.001) {
         vec2 gq = vec2((vUv.x - uGhost.x) * aspect, vUv.y - uGhost.y);
@@ -124,12 +124,12 @@ export class PostFX {
   }
 
   async init() {
-    const { renderer, scene, camera, events } = this.game;
+    const { renderer, events } = this.game;
     renderer.info.autoReset = false;
     this.composer = new EffectComposer(renderer); // HalfFloatType targets by default
     this.composer.renderTarget1.texture.type = THREE.HalfFloatType;
     this.composer.renderTarget2.texture.type = THREE.HalfFloatType;
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.scenePass = new ScenePass(this.game); this.composer.addPass(this.scenePass);
     this.filmPass = new ShaderPass(FilmShader);
     this.composer.addPass(this.filmPass);
     this.composer.addPass(new OutputPass());
@@ -147,11 +147,8 @@ export class PostFX {
   applyQuality() {
     const q = QUALITY[this.game.settings.quality] || QUALITY.medium;
     this.enabled = q.post !== false;
-    // MSAA for the scene pass: the composer's targets otherwise have none, so thin geometry (locker louvres, trims,
-    // pipes) shimmers and flickers as you move. Only the first target is rendered into by the scene pass.
-    const samples = q.msaa ?? 4;
-    const rt = this.composer?.renderTarget1;
-    if (rt && rt.samples !== samples) { rt.samples = samples; rt.dispose(); this.composer.renderTarget2.samples = samples; this.composer.renderTarget2.dispose(); }
+    // MSAA for the scene itself: without it thin geometry (locker louvres, trims, pipes) shimmers as you move
+    this.scenePass?.setSamples(q.msaa ?? 4);
   }
 
   scare(kind) {
@@ -183,7 +180,7 @@ export class PostFX {
   render(dt = 0) {
     const { renderer, scene, camera } = this.game;
     renderer.info.reset(); // autoReset is off so info.render.calls covers the whole frame (scene + post passes)
-    if (!this.enabled || !this.composer) { renderer.render(scene, camera); return; }
+    if (!this.enabled || !this.composer) { this.game.world.water?.reflect(renderer, scene, 0, 0); renderer.render(scene, camera); return; }
     this.t += dt;
     const u = this.u;
     const fear = Math.min(Math.max(this.game.fear || 0, 0), 1);

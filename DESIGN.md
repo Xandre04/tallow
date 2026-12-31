@@ -166,7 +166,7 @@ convolver reverb made from a generated impulse response). Use `PannerNode` (`pan
 
 ### Post-processing — `src/render/post.js`
 `new PostFX(game)`; `init()`; `render(dt)` called every frame by main (instead of `renderer.render`); `setSize(w, h)`.
-- EffectComposer: RenderPass -> one custom ShaderPass (film grain animated, vignette, chromatic aberration radial,
+- EffectComposer: ScenePass (`scenePass.js`: scene, contact shading, lamp haze, bloom) -> one custom ShaderPass (film grain animated, vignette, chromatic aberration radial,
   slight desaturation / cold-green grade, subtle scanline-free) -> OutputPass.
 - Uniform `fear` 0..1 (set by main from the enemy distance) boosts aberration, vignette and adds a pulse.
   `hurt`/`flash` 0..1 for scares (white/red flash decaying).

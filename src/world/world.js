@@ -14,17 +14,17 @@ import { HideSpots } from './hideSpots.js';
 import { Barricades } from './barricades.js';
 import { Doors } from './doors.js';
 import { regionAtCell } from '../core/regions.js';
+import { groundDetail, lightThroughWax } from '../render/surface.js';
+import { GroundMap } from './groundMap.js';
+import { Water } from './water.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W (z-1 is "north")
 const CHUNK_X = 15, CHUNK_Z = 17;               // chunk size in cells (3 x 2 chunks for the 45 x 33 map)
-const CASTERS = new Set(['rust', 'wood', 'wax', 'metal']);
+const CASTERS = new Set(['rust', 'wood', 'wax', 'metal', 'iron', 'wall', ...['Brick', 'Tile', 'Wood', 'Ochre', 'Blue'].map((n) => 'wall' + n)]); // walls: so a lamp doesn't light the next room
 const GLOBAL_MATS = new Set(['signs']);
 const FLOOR_MAT = { tile: 'floor', concrete: 'floorConcrete', metal: 'floorMetal', wood: 'floorWood' };         // tiny batches kept in one mesh
 // Wall finish by room (names from src/core/regions.js; corridors and anything not listed keep the green paint)
-const WALL_STYLES = {
-  wallBrick: { style: 'brick' }, wallTile: { style: 'tile', mat: { roughness: 0.5 } }, wallWood: { style: 'wood', mat: { roughness: 0.8 } },
-  wallOchre: { style: 'ochre' }, wallBlue: { style: 'blue' },
-};
+const WALL_STYLES = { wallBrick: 'brick', wallTile: 'tile', wallWood: 'wood', wallOchre: 'ochre', wallBlue: 'blue' };
 const ROOM_WALLS = {
   'Vat Hall': 'wallBrick', 'Rendering Floor': 'wallBrick', 'Boiler House': 'wallBrick', 'Boiler Annex': 'wallBrick', 'Service Tunnel': 'wallBrick',
   'Changing Room': 'wallTile', 'Wash Room': 'wallTile', 'Canteen': 'wallTile', 'Cold Store': 'wallTile',
@@ -59,6 +59,7 @@ export class World {
     this.root = new THREE.Group(); this.root.name = 'world'; scene.add(this.root);
     this.models = { locker: await loadGeometries('./assets/models/locker.glb') };
 
+    this.groundMap = new GroundMap(grid, (x, z) => this.zoneAt(x, z));
     this.makeMaterials();
     this.batches = new Map();
     this.flames = [];
@@ -147,7 +148,7 @@ export class World {
     this.doors = new Doors(game, this); this.doors.init(); // doors in doorways (src/world/doors.js)
 
     // ---- lighting ----
-    this.hemi = new THREE.HemisphereLight(0x6a7a78, 0x3a2e20, 4.2);
+    this.hemi = new THREE.HemisphereLight(0x6a7a78, 0x4a3b29, 4.6);
     scene.add(this.hemi);
     scene.fog = new THREE.FogExp2(0x070908, 0.06);
     scene.background = new THREE.Color(0x070908);
@@ -156,6 +157,7 @@ export class World {
     const pw = grid.cellToWorld(p.x, p.z);
     this.lampSys.refPos = new THREE.Vector3(pw.x, 0, pw.z);
     this.lampSys.init(this.root);
+    this.water = new Water(game, this.groundMap); this.water.init(this.root);
     this.scares = new ScareDirector(game, this);
     await this.scares.init();
 
@@ -166,27 +168,28 @@ export class World {
   makeMaterials() {
     const aniso = Math.min(8, this.game.renderer.capabilities.getMaxAnisotropy?.() || 1);
     const W = (style) => { const t = TX.wallTexture(512, style); t.anisotropy = aniso; return t; };
-    const wall = W('green');
-    const fl = TX.floorTextures(512); fl.map.anisotropy = aniso; fl.rough.anisotropy = aniso;
-    const fcon = TX.concreteFloorTexture(512), fmet = TX.treadPlateTexture(512), fwood = TX.plankFloorTexture(512);
-    for (const t of [fcon, fmet, fwood]) t.anisotropy = aniso;
-    const ceil = TX.ceilingTexture(256), rust = TX.rustTexture(256), wood = TX.woodTexture(256), wax = TX.waxTexture(128), locker = TX.lockerTexture(256), iron = TX.ironTexture(256);
-    const S = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o });
-    this.mats = {
-      wall: S({ map: wall, bumpMap: wall, bumpScale: 2.5, roughness: 0.93 }),
-      ...Object.fromEntries(Object.entries(WALL_STYLES).map(([name, o]) => { const t = W(o.style); return [name, S({ map: t, bumpMap: t, bumpScale: 2.5, roughness: 0.93, ...o.mat })]; })),
-      floor: S({ map: fl.map, roughnessMap: fl.rough, roughness: 1, bumpMap: fl.map, bumpScale: 1.5 }),
-      floorConcrete: S({ map: fcon, bumpMap: fcon, bumpScale: 1.5, roughness: 0.9 }),
-      floorMetal: S({ map: fmet, bumpMap: fmet, bumpScale: 3, roughness: 0.55, metalness: 0.45 }),
-      floorWood: S({ map: fwood, bumpMap: fwood, bumpScale: 2, roughness: 0.82 }),
-      ceil: S({ map: ceil, bumpMap: ceil, bumpScale: 1.5, roughness: 0.97 }),
-      rust: S({ color: 0xa9b3ae, map: rust, bumpMap: rust, bumpScale: 2, roughness: 0.78, metalness: 0.35 }),
-      wood: S({ map: wood, bumpMap: wood, bumpScale: 1.5, roughness: 0.88 }),
-      wax: S({ map: wax, roughness: 0.42, emissive: 0x1a160c, emissiveIntensity: 0.25 }),
-      metal: S({ map: locker, bumpMap: locker, bumpScale: 1.5, roughness: 0.62, metalness: 0.4 }),
-      iron: S({ map: iron, bumpMap: iron, bumpScale: 2.5, roughness: 0.72, metalness: 0.45 }),
-      signs: S({ map: TX.signsTexture(), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    const S = (map, o) => {
+      const { normalMap, roughnessMap } = map.userData.surf || {};
+      for (const t of [map, normalMap, roughnessMap]) if (t) t.anisotropy = aniso;
+      return new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, map, ...(normalMap && { normalMap, roughnessMap, roughness: 1 }), ...o });
     };
+    this.mats = {
+      wall: S(W('green')),
+      ...Object.fromEntries(Object.entries(WALL_STYLES).map(([name, style]) => [name, S(W(style))])),
+      floor: S(TX.floorTexture(512)),
+      floorConcrete: S(TX.concreteFloorTexture(512)),
+      floorMetal: S(TX.treadPlateTexture(512), { metalness: 0.45 }),
+      floorWood: S(TX.plankFloorTexture(512)),
+      ceil: S(TX.ceilingTexture(256)),
+      rust: S(TX.rustTexture(256), { color: 0xa9b3ae, metalness: 0.35 }),
+      wood: S(TX.woodTexture(256)),
+      wax: S(TX.waxTexture(128), { emissive: 0x1a160c, emissiveIntensity: 0.25 }),
+      metal: S(TX.lockerTexture(256), { metalness: 0.4 }),
+      iron: S(TX.ironTexture(256), { metalness: 0.45 }),
+      signs: S(TX.signsTexture(), { transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    };
+    lightThroughWax(this.mats.wax);
+    for (const m of Object.values(FLOOR_MAT)) groundDetail(this.mats[m], this.groundMap);
   }
 
   applyQuality() {
@@ -768,6 +771,7 @@ export class World {
   /** Surface under world point (x, z) for footstep sounds: a zone type, or 'wet' when standing in a wax/water puddle. */
   getFloorType(x, z) {
     for (let i = 0; i < this.puddles.length; i++) { const p = this.puddles[i]; const dx = x - p.x, dz = z - p.z, r = p.r + 0.3; if (dx * dx + dz * dz < r * r) return 'wet'; }
+    if (this.groundMap.depthAt(x, z) > 0.05) return 'wet';
     const T = this.game.grid.tile;
     return this.zoneAt(Math.floor(x / T), Math.floor(z / T));
   }
@@ -802,6 +806,7 @@ export class World {
     // timers (scripted scares)
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     if (this.lampSys) { this.lampSys.refPos = null; this.lampSys.update(dt); }
+    this.water?.update(dt);
     this.scares?.update(dt);
     this.doors?.update(dt);
     // fuse bob + spin, glow follows

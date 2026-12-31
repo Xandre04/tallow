@@ -110,6 +110,7 @@ Use **Low** on weaker laptops: it turns off shadows and post-processing and lowe
 - **Tips**: short first-time hints for each item, door, vent, table, press and effigy (can be turned off or reset).
 - **Second form**: after the third fuse the Tallow Man changes and gets faster. It leaves wax trails and softens under
   hot lamps.
+- **Light and surfaces**: the nearest lamp throws soft shadows, haze hangs under distant lamps, floors have relief, worn shine and grit, and flooded patches mirror the room (Medium and High; Low keeps the relief and drops the rest).
 - **Atmosphere**: a sanity meter that distorts the picture and sound in the dark, lamps that die as the night goes on,
   dynamic music that rises as it gets close, whispers, drips, steam and dust in the beam.
 - **Extras**: an intro (skippable, can be turned off), difficulty levels (Easy to Nightmare), run timer and best times,

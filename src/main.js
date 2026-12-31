@@ -37,6 +37,8 @@ import { installFlow } from './ui/flow.js';
 import { installDiskSave } from './core/diskSave.js';
 import { Escape } from './world/escape.js';
 import { loadTallowAssets } from './enemy/model.js';
+import { dressCharacters } from './render/characters.js';
+import { softerShadows } from './render/shadows.js';
 
 const AUTOSTART_KEY = 'tallow.autostart';
 
@@ -64,7 +66,7 @@ async function boot() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * q.pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true; // kept on for the whole session so shaders never recompile; lights toggle castShadow
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; softerShadows();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -160,6 +162,7 @@ async function boot() {
   installFlow(game); // New run panel (difficulty), death screen details, pause restart / wax press
   game.escape = new Escape(game); // the lift ride before the win screen
   installDiskSave(game); // wax-press save in localStorage + "Continue"
+  dressCharacters(game); // warm rim light on you and on him
   installDebug(game);
 
   // Pointer lock lost while playing (Esc, alt-tab): pause.
